@@ -1,0 +1,167 @@
+// =============================================================================
+// DOMAIN TYPES - Roguelike de Política
+// =============================================================================
+
+// -----------------------------------------------------------------------------
+// Enums e Union Types
+// -----------------------------------------------------------------------------
+
+export type PoliticalSpectrum =
+  | "liberal"
+  | "socialdemocrata"
+  | "conservador"
+  | "libertario"
+  | "progressista"
+  | "centrista";
+
+export type Tone = "moderado" | "inflamado" | "tecnico" | "popular";
+
+export type DepthLevel = "basico" | "intermediario" | "avancado";
+
+export type IntentType =
+  | "apresentar_argumento"
+  | "criticar"
+  | "conciliar"
+  | "contextualizar"
+  | "perguntar"
+  | "defender";
+
+export type SceneMode =
+  | "confronto"
+  | "sintese"
+  | "explicacao"
+  | "exemplos_praticos";
+
+// -----------------------------------------------------------------------------
+// Character (Personagem Político)
+// -----------------------------------------------------------------------------
+
+export interface Character {
+  id: string;
+  name: string;
+  spectrum: PoliticalSpectrum;
+  tone: Tone;
+  description: string;
+  goals: string[];
+}
+
+export interface CharacterIntent {
+  characterId: string;
+  intent: IntentType;
+  targetCharacterId?: string; // para críticas direcionadas
+}
+
+// -----------------------------------------------------------------------------
+// Utterance (Fala do Personagem)
+// -----------------------------------------------------------------------------
+
+export interface Utterance {
+  characterId: string;
+  miniSpeech: string;
+  summary: string;
+  keywords: string[];
+  questionToUser: string;
+}
+
+// -----------------------------------------------------------------------------
+// Path Options (Caminhos de Navegação)
+// -----------------------------------------------------------------------------
+
+export interface PathOption {
+  id: string;
+  label: string;
+  description: string;
+  targetNodeHint: string;
+  type:
+    | "aprofundar"
+    | "mudar_perspectiva"
+    | "chamar_personagem"
+    | "explicacao"
+    | "resumo"
+    | "simular_impacto";
+}
+
+// -----------------------------------------------------------------------------
+// Debate Node (Nó do Grafo de Debate)
+// -----------------------------------------------------------------------------
+
+export interface DebateNode {
+  id: string;
+  topic: string;
+  focus: string;
+  depthLevel: DepthLevel;
+  sceneMode: SceneMode;
+  activeCharacterIds: string[];
+  pedagogicObjective: string;
+  centralDispute?: string; // ex: "Estado mínimo vs. Estado social"
+}
+
+// -----------------------------------------------------------------------------
+// Conversation State (Estado da Conversa)
+// -----------------------------------------------------------------------------
+
+export interface ConversationState {
+  currentNode: DebateNode;
+  history: DebateNode[];
+  characters: Character[];
+  utterances: Utterance[];
+  pathOptions: PathOption[];
+  userResponses: UserResponse[];
+}
+
+export interface UserResponse {
+  nodeId: string;
+  message: string;
+  chosenPathId?: string;
+  timestamp: Date;
+}
+
+// -----------------------------------------------------------------------------
+// Director I/O (Entrada/Saída do Agente Diretor)
+// -----------------------------------------------------------------------------
+
+export interface DirectorInput {
+  userMessage: string;
+  state: ConversationState;
+}
+
+export interface DirectorOutput {
+  updatedNode: DebateNode;
+  characterIntents: CharacterIntent[];
+  pathOptions: PathOption[];
+  shouldInvokeTeacher: boolean;
+  teacherHint?: string;
+}
+
+// -----------------------------------------------------------------------------
+// Character Turn I/O (Entrada/Saída do Turno do Personagem)
+// -----------------------------------------------------------------------------
+
+export interface CharacterTurnInput {
+  character: Character;
+  intent: CharacterIntent;
+  state: ConversationState;
+  userMessage: string;
+}
+
+export interface CharacterTurnOutput {
+  utterance: Utterance;
+}
+
+// -----------------------------------------------------------------------------
+// Teacher I/O (Entrada/Saída do Agente Pedagógico)
+// -----------------------------------------------------------------------------
+
+export interface TeacherInput {
+  state: ConversationState;
+  lastUserMessage: string;
+  hint?: string;
+}
+
+export interface TeacherOutput {
+  shouldIntervene: boolean;
+  intervention?: {
+    type: "explicacao" | "meta_pergunta" | "sugestao" | "resumo";
+    content: string;
+  };
+}
