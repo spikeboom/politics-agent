@@ -68,18 +68,31 @@ Decida o próximo passo do debate.`;
   }
 
   // Adicionar ID ao nó e targetNodeHint aos caminhos
+  // Converter null para undefined (OpenAI usa null, TypeScript usa undefined)
   return {
     updatedNode: {
       id: `node-${Date.now()}`,
-      ...parsed.updatedNode,
+      topic: parsed.updatedNode.topic,
+      focus: parsed.updatedNode.focus,
+      depthLevel: parsed.updatedNode.depthLevel,
+      sceneMode: parsed.updatedNode.sceneMode,
+      activeCharacterIds: parsed.updatedNode.activeCharacterIds,
+      pedagogicObjective: parsed.updatedNode.pedagogicObjective,
+      centralDispute: parsed.updatedNode.centralDispute ?? undefined,
     },
-    characterIntents: parsed.characterIntents,
+    characterIntents: parsed.characterIntents.map((ci) => ({
+      characterId: ci.characterId,
+      intent: ci.intent,
+      targetCharacterId: ci.targetCharacterId ?? undefined,
+    })),
     pathOptions: parsed.pathOptions.map((p, i) => ({
-      ...p,
       id: `path-${Date.now()}-${i}`,
+      label: p.label,
+      description: p.description,
+      type: p.type,
       targetNodeHint: `node-${p.type}-${Date.now()}`,
     })),
     shouldInvokeTeacher: parsed.shouldInvokeTeacher,
-    teacherHint: parsed.teacherHint,
+    teacherHint: parsed.teacherHint ?? undefined,
   };
 }

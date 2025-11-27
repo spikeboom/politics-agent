@@ -1,65 +1,162 @@
-import Image from "next/image";
+"use client";
+
+import { useState } from "react";
+import { SpeechBubble, PathOptions, ChatInput, DebateHeader } from "./components";
+import { initialConversationState, characters } from "@/domain";
+import type { ConversationState, Utterance, PathOption } from "@/domain/types";
+
+interface TurnResponse {
+  utterances: Utterance[];
+  pathOptions: PathOption[];
+  updatedState: ConversationState;
+  teacherHint: string | null;
+}
 
 export default function Home() {
+  const [state, setState] = useState<ConversationState>(initialConversationState);
+  const [utterances, setUtterances] = useState<Utterance[]>([]);
+  const [pathOptions, setPathOptions] = useState<PathOption[]>([]);
+  const [teacherHint, setTeacherHint] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [turnCount, setTurnCount] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+
+  const processTurn = async (userMessage: string) => {
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      const response = await fetch("/api/debate/turn", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userMessage, state }),
+      });
+
+      if (!response.ok) {
+        throw new Error("Erro ao processar turno");
+      }
+
+      const data: TurnResponse = await response.json();
+
+      setState(data.updatedState);
+      setUtterances(data.utterances);
+      setPathOptions(data.pathOptions);
+      setTeacherHint(data.teacherHint);
+      setTurnCount((t) => t + 1);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Erro desconhecido");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handlePathSelect = (option: PathOption) => {
+    processTurn(`Quero ${option.label.toLowerCase()}`);
+  };
+
+  const handleReset = () => {
+    setState(initialConversationState);
+    setUtterances([]);
+    setPathOptions([]);
+    setTeacherHint(null);
+    setTurnCount(0);
+    setError(null);
+  };
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
+    <div className="min-h-screen bg-gray-100">
+      <div className="max-w-3xl mx-auto py-8 px-4">
+        {/* Header */}
+        <div className="flex justify-between items-center mb-6">
+          <h1 className="text-2xl font-bold text-gray-900">
+            Roguelike de Politica
           </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+          <button
+            onClick={handleReset}
+            className="text-sm text-gray-600 hover:text-gray-900"
           >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+            Reiniciar
+          </button>
         </div>
-      </main>
+
+        {/* Debate Header */}
+        <DebateHeader node={state.currentNode} turnCount={turnCount} />
+
+        {/* Loading */}
+        {isLoading && (
+          <div className="text-center py-8">
+            <div className="inline-block animate-spin rounded-full h-8 w-8 border-4 border-blue-600 border-t-transparent"></div>
+            <p className="mt-2 text-gray-600">Processando debate...</p>
+          </div>
+        )}
+
+        {/* Error */}
+        {error && (
+          <div className="bg-red-50 border border-red-200 text-red-700 p-4 rounded-lg mb-4">
+            {error}
+          </div>
+        )}
+
+        {/* Utterances */}
+        {!isLoading && utterances.length > 0 && (
+          <div className="mb-6">
+            {utterances.map((utterance) => {
+              const character = characters.find(
+                (c) => c.id === utterance.characterId
+              );
+              if (!character) return null;
+              return (
+                <SpeechBubble
+                  key={utterance.characterId}
+                  utterance={utterance}
+                  character={character}
+                />
+              );
+            })}
+          </div>
+        )}
+
+        {/* Teacher Hint */}
+        {teacherHint && (
+          <div className="bg-yellow-50 border border-yellow-200 p-4 rounded-lg mb-4">
+            <p className="text-yellow-800">
+              <span className="font-semibold">Professor:</span> {teacherHint}
+            </p>
+          </div>
+        )}
+
+        {/* Path Options */}
+        {!isLoading && (
+          <PathOptions
+            options={pathOptions}
+            onSelect={handlePathSelect}
+            disabled={isLoading}
+          />
+        )}
+
+        {/* Welcome message */}
+        {turnCount === 0 && !isLoading && (
+          <div className="text-center py-8 text-gray-600">
+            <p className="mb-2">Bem-vindo ao debate!</p>
+            <p className="text-sm">
+              Digite uma pergunta ou tema para comecar a discussao.
+            </p>
+          </div>
+        )}
+
+        {/* Input */}
+        <div className="mt-6">
+          <ChatInput
+            onSubmit={processTurn}
+            disabled={isLoading}
+            placeholder={
+              turnCount === 0
+                ? "Ex: Por que ha tanta discussao sobre privatizar estatais?"
+                : "Continue a discussao..."
+            }
+          />
+        </div>
+      </div>
     </div>
   );
 }
