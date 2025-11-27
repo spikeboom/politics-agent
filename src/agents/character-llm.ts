@@ -7,7 +7,6 @@ import type {
   ConversationState,
   Utterance,
 } from "../domain/types";
-import { characters as allCharacters } from "../domain/fixtures";
 
 function buildCharacterSystemPrompt(character: Character): string {
   return `Você é ${character.name}, um personagem em um debate político educativo.
@@ -76,7 +75,8 @@ Gere seu mini-discurso agora.`;
 export async function runCharacterWithLLM(
   character: Character,
   intent: CharacterIntent,
-  state: ConversationState
+  state: ConversationState,
+  allCharacters: Character[]
 ): Promise<Utterance> {
   const targetCharacter = intent.targetCharacterId
     ? allCharacters.find((c) => c.id === intent.targetCharacterId)
@@ -115,14 +115,15 @@ export async function runCharacterWithLLM(
 
 export async function runCharactersForTurn(
   state: ConversationState,
-  intents: CharacterIntent[]
+  intents: CharacterIntent[],
+  characters: Character[]
 ): Promise<Utterance[]> {
   const promises = intents.map((intent) => {
-    const character = allCharacters.find((c) => c.id === intent.characterId);
+    const character = characters.find((c) => c.id === intent.characterId);
     if (!character) {
       throw new Error(`Personagem não encontrado: ${intent.characterId}`);
     }
-    return runCharacterWithLLM(character, intent, state);
+    return runCharacterWithLLM(character, intent, state, characters);
   });
 
   return Promise.all(promises);

@@ -133,6 +133,16 @@ export interface DirectorOutput {
   teacherHint?: string;
 }
 
+// Setup Output (turno 0 - gera tudo do zero)
+export interface DirectorSetupOutput {
+  generatedNode: Omit<DebateNode, "id" | "activeCharacterIds">;
+  generatedCharacters: Omit<Character, "id">[];
+  characterIntents: Omit<CharacterIntent, "characterId" | "targetCharacterId">[];
+  pathOptions: Omit<PathOption, "id" | "targetNodeHint">[];
+  shouldInvokeTeacher: boolean;
+  teacherHint?: string;
+}
+
 // -----------------------------------------------------------------------------
 // Character Turn I/O (Entrada/Saída do Turno do Personagem)
 // -----------------------------------------------------------------------------

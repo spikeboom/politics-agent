@@ -162,7 +162,8 @@ async function processTurn(userMessage: string) {
     const startChars = Date.now();
     const utterances = await runCharactersForTurn(
       conversationState,
-      directorOutput.characterIntents
+      directorOutput.characterIntents,
+      characters
     );
     console.log(
       `${COLORS.dim}Personagens: ${Date.now() - startChars}ms${COLORS.reset}`

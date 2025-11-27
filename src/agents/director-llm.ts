@@ -1,10 +1,146 @@
 import { zodResponseFormat } from "openai/helpers/zod";
 import { getOpenAI } from "../lib/openai";
-import { DirectorOutputSchema } from "./schemas/director";
-import { characters } from "../domain/fixtures";
-import type { DirectorInput, DirectorOutput } from "../domain/types";
+import {
+  DirectorOutputSchema,
+  DirectorSetupOutputSchema,
+} from "./schemas/director";
+import { characters as legacyCharacters } from "../domain/fixtures";
+import type {
+  DirectorInput,
+  DirectorOutput,
+  ConversationState,
+  Character,
+  CharacterIntent,
+  PathOption,
+  DebateNode,
+} from "../domain/types";
 
-const SYSTEM_PROMPT = `Você é o DIRETOR DE DEBATE de um jogo educativo sobre política brasileira.
+// =============================================================================
+// SETUP MODE (Turno 0 - gera tudo do zero)
+// =============================================================================
+
+const SETUP_SYSTEM_PROMPT = `Você é o DIRETOR DE DEBATE de um jogo educativo sobre política brasileira.
+
+O usuário está INICIANDO uma nova sessão. Sua tarefa é:
+
+1. EXTRAIR o tema político da mensagem do usuário
+2. DEFINIR um foco específico para começar o debate
+3. CRIAR 2-4 personagens relevantes para este tema
+4. DEFINIR as intenções iniciais de cada personagem
+5. SUGERIR 3-5 caminhos para o usuário explorar
+
+## Regras para Personagens
+- Mínimo 2, máximo 4 personagens
+- Espectros políticos DIVERSOS (não repetir o mesmo)
+- Pelo menos 1 com tom "tecnico" e 1 com tom "popular"
+- Nomes fictícios brasileiros (ex: Carlos, Marina, Roberto)
+- Descrição relacionada ao tema (1-2 frases)
+- 3 goals específicos para este tema (não genéricos)
+
+## Regras Gerais
+- Seja neutro e educativo - represente múltiplos pontos de vista
+- A disputa central deve mostrar tensão real entre visões opostas
+- Caminhos devem ser variados (aprofundar, explicar, mudar perspectiva)
+- Comece sempre no nível "basico" e modo "confronto"`;
+
+interface SetupResult {
+  node: DebateNode;
+  characters: Character[];
+  characterIntents: CharacterIntent[];
+  pathOptions: PathOption[];
+  shouldInvokeTeacher: boolean;
+  teacherHint?: string;
+}
+
+export async function runDirectorSetup(
+  userMessage: string
+): Promise<SetupResult> {
+  const userPrompt = `O usuário iniciou com a seguinte mensagem:
+
+"${userMessage}"
+
+Crie o debate inicial.`;
+
+  const completion = await getOpenAI().chat.completions.parse({
+    model: "gpt-4o-mini",
+    messages: [
+      { role: "system", content: SETUP_SYSTEM_PROMPT },
+      { role: "user", content: userPrompt },
+    ],
+    response_format: zodResponseFormat(
+      DirectorSetupOutputSchema,
+      "director_setup"
+    ),
+    temperature: 0.7,
+  });
+
+  const parsed = completion.choices[0]?.message?.parsed;
+
+  if (!parsed) {
+    throw new Error("Falha ao parsear resposta do setup");
+  }
+
+  const timestamp = Date.now();
+
+  // Gerar IDs para personagens
+  const characters: Character[] = parsed.generatedCharacters.map((c, i) => ({
+    id: `char-${timestamp}-${i}`,
+    name: c.name,
+    spectrum: c.spectrum,
+    tone: c.tone,
+    description: c.description,
+    goals: c.goals,
+  }));
+
+  // Mapear intents para IDs reais
+  const characterIntents: CharacterIntent[] = parsed.characterIntents.map(
+    (ci) => ({
+      characterId: characters[ci.characterIndex]?.id || characters[0].id,
+      intent: ci.intent,
+      targetCharacterId:
+        ci.targetCharacterIndex !== null
+          ? characters[ci.targetCharacterIndex]?.id
+          : undefined,
+    })
+  );
+
+  // Gerar node com IDs
+  const node: DebateNode = {
+    id: `node-${timestamp}`,
+    topic: parsed.generatedNode.topic,
+    focus: parsed.generatedNode.focus,
+    depthLevel: parsed.generatedNode.depthLevel,
+    sceneMode: parsed.generatedNode.sceneMode,
+    activeCharacterIds: characters.map((c) => c.id),
+    pedagogicObjective: parsed.generatedNode.pedagogicObjective,
+    centralDispute: parsed.generatedNode.centralDispute ?? undefined,
+  };
+
+  // Gerar pathOptions com IDs
+  const pathOptions: PathOption[] = parsed.pathOptions.map((p, i) => ({
+    id: `path-${timestamp}-${i}`,
+    label: p.label,
+    description: p.description,
+    type: p.type,
+    targetNodeHint: `node-${p.type}-${timestamp}`,
+  }));
+
+  return {
+    node,
+    characters,
+    characterIntents,
+    pathOptions,
+    shouldInvokeTeacher: parsed.shouldInvokeTeacher,
+    teacherHint: parsed.teacherHint ?? undefined,
+  };
+}
+
+// =============================================================================
+// NORMAL MODE (Turnos 1+ - usa personagens existentes)
+// =============================================================================
+
+function buildNormalSystemPrompt(characters: Character[]): string {
+  return `Você é o DIRETOR DE DEBATE de um jogo educativo sobre política brasileira.
 
 ## Seu Trabalho
 Dado o estado atual da conversa e a mensagem do usuário, você deve decidir:
@@ -33,18 +169,23 @@ ${JSON.stringify(
 - Use IDs válidos dos personagens listados acima
 - O foco deve ser específico e relacionado ao tema
 - A disputa central deve mostrar os dois lados do debate`;
+}
 
 export async function runDirectorWithLLM(
   input: DirectorInput
 ): Promise<DirectorOutput> {
   const { userMessage, state } = input;
 
+  // Usar personagens do state ou fallback para legado
+  const availableCharacters =
+    state.characters.length > 0 ? state.characters : legacyCharacters;
+
   const userPrompt = `## Estado Atual do Debate
 ${JSON.stringify(state.currentNode, null, 2)}
 
 ## Histórico
 Nós visitados: ${state.history.length}
-Personagens ativos: ${state.characters.map((c) => c.name).join(", ") || "nenhum ainda"}
+Personagens ativos: ${availableCharacters.map((c) => c.name).join(", ")}
 
 ## Mensagem do Usuário
 "${userMessage}"
@@ -54,7 +195,7 @@ Decida o próximo passo do debate.`;
   const completion = await getOpenAI().chat.completions.parse({
     model: "gpt-4o-mini",
     messages: [
-      { role: "system", content: SYSTEM_PROMPT },
+      { role: "system", content: buildNormalSystemPrompt(availableCharacters) },
       { role: "user", content: userPrompt },
     ],
     response_format: zodResponseFormat(DirectorOutputSchema, "director_output"),
@@ -67,8 +208,6 @@ Decida o próximo passo do debate.`;
     throw new Error("Falha ao parsear resposta do modelo");
   }
 
-  // Adicionar ID ao nó e targetNodeHint aos caminhos
-  // Converter null para undefined (OpenAI usa null, TypeScript usa undefined)
   return {
     updatedNode: {
       id: `node-${Date.now()}`,
@@ -95,4 +234,12 @@ Decida o próximo passo do debate.`;
     shouldInvokeTeacher: parsed.shouldInvokeTeacher,
     teacherHint: parsed.teacherHint ?? undefined,
   };
+}
+
+// =============================================================================
+// HELPER: Detectar primeiro turno
+// =============================================================================
+
+export function isFirstTurn(state: ConversationState): boolean {
+  return state.characters.length === 0;
 }

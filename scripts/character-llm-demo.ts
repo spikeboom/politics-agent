@@ -109,7 +109,8 @@ ${COLORS.reset}
     const startChars = Date.now();
     const utterances = await runCharactersForTurn(
       { ...initialConversationState, currentNode: directorOutput.updatedNode },
-      directorOutput.characterIntents
+      directorOutput.characterIntents,
+      characters
     );
     console.log(`${COLORS.green}✓ Todos responderam em ${Date.now() - startChars}ms${COLORS.reset}\n`);
 

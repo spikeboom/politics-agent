@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { runDirectorWithLLM } from "@/agents/director-llm";
+import {
+  runDirectorWithLLM,
+  runDirectorSetup,
+  isFirstTurn,
+} from "@/agents/director-llm";
 import { runCharactersForTurn } from "@/agents/character-llm";
-import type { ConversationState } from "@/domain/types";
+import type { ConversationState, Character } from "@/domain/types";
 
 export async function POST(request: NextRequest) {
   try {
@@ -18,13 +22,42 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Fase 1: Diretor decide personagens e intents
+    // Detectar primeiro turno (setup mode)
+    if (isFirstTurn(state)) {
+      // SETUP MODE: gerar tema, personagens, tudo do zero
+      const setupResult = await runDirectorSetup(userMessage);
+
+      // Criar estado atualizado com personagens gerados
+      const updatedState: ConversationState = {
+        ...state,
+        currentNode: setupResult.node,
+        characters: setupResult.characters,
+      };
+
+      // Gerar falas dos personagens
+      const utterances = await runCharactersForTurn(
+        updatedState,
+        setupResult.characterIntents,
+        setupResult.characters // passar personagens gerados
+      );
+
+      return NextResponse.json({
+        utterances,
+        pathOptions: setupResult.pathOptions,
+        updatedState,
+        generatedCharacters: setupResult.characters,
+        teacherHint: setupResult.shouldInvokeTeacher
+          ? setupResult.teacherHint
+          : null,
+      });
+    }
+
+    // NORMAL MODE: usar personagens existentes
     const directorOutput = await runDirectorWithLLM({
       userMessage,
       state,
     });
 
-    // Fase 2: Personagens geram falas em paralelo
     const updatedState: ConversationState = {
       ...state,
       currentNode: directorOutput.updatedNode,
@@ -32,7 +65,8 @@ export async function POST(request: NextRequest) {
 
     const utterances = await runCharactersForTurn(
       updatedState,
-      directorOutput.characterIntents
+      directorOutput.characterIntents,
+      state.characters // usar personagens do estado
     );
 
     return NextResponse.json({

@@ -12,7 +12,31 @@ import type {
 } from "./types";
 
 // -----------------------------------------------------------------------------
-// Personagens de Exemplo
+// Estado Inicial Vazio (para setup dinâmico)
+// -----------------------------------------------------------------------------
+
+export const emptyDebateNode: DebateNode = {
+  id: "node-empty",
+  topic: "",
+  focus: "",
+  depthLevel: "basico",
+  sceneMode: "confronto",
+  activeCharacterIds: [],
+  pedagogicObjective: "",
+  centralDispute: undefined,
+};
+
+export const emptyConversationState: ConversationState = {
+  currentNode: emptyDebateNode,
+  history: [],
+  characters: [], // vazio = sinal para modo setup
+  utterances: [],
+  pathOptions: [],
+  userResponses: [],
+};
+
+// -----------------------------------------------------------------------------
+// Personagens de Exemplo (legado - mantido para testes)
 // -----------------------------------------------------------------------------
 
 export const characters: Character[] = [

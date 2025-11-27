@@ -9,23 +9,25 @@ import {
   FlowHistory,
   LearningPanel,
 } from "./components";
-import { initialConversationState, characters } from "@/domain";
+import { emptyConversationState } from "@/domain";
 import type {
   ConversationState,
   Utterance,
   PathOption,
   TurnHistoryItem,
+  Character,
 } from "@/domain/types";
 
 interface TurnResponse {
   utterances: Utterance[];
   pathOptions: PathOption[];
   updatedState: ConversationState;
+  generatedCharacters?: Character[];
   teacherHint: string | null;
 }
 
 export default function Home() {
-  const [state, setState] = useState<ConversationState>(initialConversationState);
+  const [state, setState] = useState<ConversationState>(emptyConversationState);
   const [utterances, setUtterances] = useState<Utterance[]>([]);
   const [pathOptions, setPathOptions] = useState<PathOption[]>([]);
   const [teacherHint, setTeacherHint] = useState<string | null>(null);
@@ -91,7 +93,7 @@ export default function Home() {
   };
 
   const handleReset = () => {
-    setState(initialConversationState);
+    setState(emptyConversationState);
     setUtterances([]);
     setPathOptions([]);
     setTeacherHint(null);
@@ -100,11 +102,14 @@ export default function Home() {
     setHistory([]);
   };
 
+  // Usar personagens do estado (dinamicos)
+  const characters = state.characters;
+
   return (
     <div className="min-h-screen bg-gray-100">
       <div className="flex">
         {/* Sidebar */}
-        {showSidebar && (
+        {showSidebar && turnCount > 0 && (
           <aside className="w-80 min-h-screen bg-gray-50 border-r border-gray-200 p-4 space-y-4 hidden lg:block">
             <LearningPanel
               node={state.currentNode}
@@ -121,35 +126,43 @@ export default function Home() {
             {/* Header */}
             <div className="flex justify-between items-center mb-6">
               <div className="flex items-center gap-3">
-                <button
-                  onClick={() => setShowSidebar(!showSidebar)}
-                  className="lg:hidden p-2 text-gray-600 hover:text-gray-900"
-                  title="Toggle sidebar"
-                >
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-                  </svg>
-                </button>
+                {turnCount > 0 && (
+                  <button
+                    onClick={() => setShowSidebar(!showSidebar)}
+                    className="lg:hidden p-2 text-gray-600 hover:text-gray-900"
+                    title="Toggle sidebar"
+                  >
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+                    </svg>
+                  </button>
+                )}
                 <h1 className="text-2xl font-bold text-gray-900">
                   Roguelike de Politica
                 </h1>
               </div>
-              <button
-                onClick={handleReset}
-                className="text-sm text-gray-600 hover:text-gray-900"
-              >
-                Reiniciar
-              </button>
+              {turnCount > 0 && (
+                <button
+                  onClick={handleReset}
+                  className="text-sm text-gray-600 hover:text-gray-900"
+                >
+                  Novo debate
+                </button>
+              )}
             </div>
 
-            {/* Debate Header */}
-            <DebateHeader node={state.currentNode} turnCount={turnCount} />
+            {/* Debate Header - só mostra se tiver tema */}
+            {state.currentNode.topic && (
+              <DebateHeader node={state.currentNode} turnCount={turnCount} />
+            )}
 
             {/* Loading */}
             {isLoading && (
               <div className="text-center py-8">
                 <div className="inline-block animate-spin rounded-full h-8 w-8 border-4 border-blue-600 border-t-transparent"></div>
-                <p className="mt-2 text-gray-600">Processando debate...</p>
+                <p className="mt-2 text-gray-600">
+                  {turnCount === 0 ? "Preparando debate..." : "Processando..."}
+                </p>
               </div>
             )}
 
@@ -199,11 +212,16 @@ export default function Home() {
 
             {/* Welcome message */}
             {turnCount === 0 && !isLoading && (
-              <div className="text-center py-8 text-gray-600">
-                <p className="mb-2">Bem-vindo ao debate!</p>
-                <p className="text-sm">
-                  Digite uma pergunta ou tema para comecar a discussao.
+              <div className="text-center py-12 text-gray-600">
+                <div className="text-4xl mb-4">🎭</div>
+                <h2 className="text-xl font-semibold mb-2">Bem-vindo ao debate!</h2>
+                <p className="text-sm max-w-md mx-auto">
+                  Digite um tema político que você quer explorar.
+                  Personagens serão criados para debater o assunto.
                 </p>
+                <div className="mt-4 text-xs text-gray-400">
+                  Exemplos: reforma tributária, saúde pública, educação, segurança
+                </div>
               </div>
             )}
 
@@ -214,7 +232,7 @@ export default function Home() {
                 disabled={isLoading}
                 placeholder={
                   turnCount === 0
-                    ? "Ex: Por que ha tanta discussao sobre privatizar estatais?"
+                    ? "Digite um tema político para debater..."
                     : "Continue a discussao..."
                 }
               />
