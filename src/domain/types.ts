@@ -165,3 +165,16 @@ export interface TeacherOutput {
     content: string;
   };
 }
+
+// -----------------------------------------------------------------------------
+// Turn History (Historico de Turnos para Visualizacao)
+// -----------------------------------------------------------------------------
+
+export interface TurnHistoryItem {
+  turnNumber: number;
+  node: DebateNode;
+  utterances: Utterance[];
+  userMessage: string;
+  chosenPath?: string;
+  timestamp: Date;
+}
