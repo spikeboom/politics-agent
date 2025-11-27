@@ -1,7 +1,8 @@
 ---
 criado: 2025-11-27T18:20:32-03:00
+concluido: 2025-11-27T18:45:00-03:00
 bloco: 3
-status: aprovado
+status: concluido
 ---
 
 # Plano: Integração OpenAI SDK com Structured Outputs (Bloco 3)
