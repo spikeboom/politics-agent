@@ -8,6 +8,7 @@ import {
   DebateHeader,
   FlowHistory,
   LearningPanel,
+  DebugPanel,
 } from "./components";
 import { useHistoryTree } from "@/hooks/useHistoryTree";
 import { usePersonalityPool } from "@/hooks/usePersonalityPool";
@@ -18,6 +19,7 @@ import type {
   PathOption,
   Character,
   HistoryNode,
+  LLMCall,
 } from "@/domain/types";
 
 interface TurnResponse {
@@ -26,6 +28,7 @@ interface TurnResponse {
   updatedState: ConversationState;
   generatedCharacters?: Character[];
   teacherHint: string | null;
+  debugCalls?: LLMCall[];
 }
 
 export default function Home() {
@@ -37,6 +40,8 @@ export default function Home() {
   const [error, setError] = useState<string | null>(null);
   const [showSidebar, setShowSidebar] = useState(true);
   const [pendingPath, setPendingPath] = useState<PathOption | null>(null);
+  const [debugCalls, setDebugCalls] = useState<LLMCall[]>([]);
+  const [sidebarTab, setSidebarTab] = useState<"debate" | "debug">("debate");
 
   const {
     tree,
@@ -135,6 +140,11 @@ export default function Home() {
       setUtterances(data.utterances);
       setPathOptions(data.pathOptions);
       setTeacherHint(data.teacherHint);
+
+      // Acumular debug calls
+      if (data.debugCalls) {
+        setDebugCalls((prev) => [...prev, ...data.debugCalls!]);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erro desconhecido");
     } finally {
@@ -163,6 +173,8 @@ export default function Home() {
     setPathOptions([]);
     setTeacherHint(null);
     setError(null);
+    setDebugCalls([]);
+    setSidebarTab("debate");
   };
 
   const characters = state.characters;
@@ -197,18 +209,56 @@ export default function Home() {
       <div className="flex">
         {/* Sidebar */}
         {showSidebar && hasHistory && (
-          <aside className="w-80 min-h-screen bg-gray-50 border-r border-gray-200 p-4 space-y-4 hidden lg:block">
-            <LearningPanel
-              node={state.currentNode}
-              utterances={utterances}
-              turnCount={turnCount}
-            />
-            <FlowHistory
-              treeNodes={treeNodes}
-              currentNodeId={tree.currentNodeId}
-              pathToRoot={pathToRoot}
-              onNavigate={handleNavigate}
-            />
+          <aside className="w-80 min-h-screen bg-gray-50 border-r border-gray-200 hidden lg:block">
+            {/* Tabs */}
+            <div className="flex border-b border-gray-200">
+              <button
+                onClick={() => setSidebarTab("debate")}
+                className={`flex-1 px-4 py-2 text-sm font-medium ${
+                  sidebarTab === "debate"
+                    ? "text-blue-600 border-b-2 border-blue-600 bg-white"
+                    : "text-gray-500 hover:text-gray-700"
+                }`}
+              >
+                Debate
+              </button>
+              <button
+                onClick={() => setSidebarTab("debug")}
+                className={`flex-1 px-4 py-2 text-sm font-medium ${
+                  sidebarTab === "debug"
+                    ? "text-blue-600 border-b-2 border-blue-600 bg-white"
+                    : "text-gray-500 hover:text-gray-700"
+                }`}
+              >
+                Debug
+                {debugCalls.length > 0 && (
+                  <span className="ml-1 text-xs bg-gray-200 px-1.5 py-0.5 rounded-full">
+                    {debugCalls.length}
+                  </span>
+                )}
+              </button>
+            </div>
+
+            {/* Tab Content */}
+            <div className="p-4 space-y-4 overflow-y-auto" style={{ maxHeight: "calc(100vh - 41px)" }}>
+              {sidebarTab === "debate" ? (
+                <>
+                  <LearningPanel
+                    node={state.currentNode}
+                    utterances={utterances}
+                    turnCount={turnCount}
+                  />
+                  <FlowHistory
+                    treeNodes={treeNodes}
+                    currentNodeId={tree.currentNodeId}
+                    pathToRoot={pathToRoot}
+                    onNavigate={handleNavigate}
+                  />
+                </>
+              ) : (
+                <DebugPanel calls={debugCalls} />
+              )}
+            </div>
           </aside>
         )}
 
@@ -372,6 +422,7 @@ export default function Home() {
                   pathToRoot={pathToRoot}
                   onNavigate={handleNavigate}
                 />
+                {debugCalls.length > 0 && <DebugPanel calls={debugCalls} />}
               </div>
             )}
           </div>

@@ -6,7 +6,13 @@ import type {
   CharacterIntent,
   ConversationState,
   Utterance,
+  LLMCall,
 } from "../domain/types";
+
+interface CharacterResult {
+  utterance: Utterance;
+  debugCall: LLMCall;
+}
 
 function buildCharacterSystemPrompt(character: Character): string {
   return `Você é ${character.name}, um personagem em um debate político educativo.
@@ -90,19 +96,21 @@ export async function runCharacterWithLLM(
   state: ConversationState,
   allCharacters: Character[],
   context?: string // Contexto do que foi dito antes
-): Promise<Utterance> {
+): Promise<CharacterResult> {
   const targetCharacter = intent.targetCharacterId
     ? allCharacters.find((c) => c.id === intent.targetCharacterId)
     : undefined;
 
+  const systemPrompt = buildCharacterSystemPrompt(character);
+  const userPrompt = buildUserPrompt(character, intent, state, targetCharacter, context);
+
+  const startTime = Date.now();
+
   const completion = await getOpenAI().chat.completions.parse({
     model: "gpt-4o-mini",
     messages: [
-      { role: "system", content: buildCharacterSystemPrompt(character) },
-      {
-        role: "user",
-        content: buildUserPrompt(character, intent, state, targetCharacter, context),
-      },
+      { role: "system", content: systemPrompt },
+      { role: "user", content: userPrompt },
     ],
     response_format: zodResponseFormat(
       CharacterTurnOutputSchema,
@@ -111,19 +119,43 @@ export async function runCharacterWithLLM(
     temperature: 0.8, // Mais criatividade para falas
   });
 
+  const durationMs = Date.now() - startTime;
   const parsed = completion.choices[0]?.message?.parsed;
 
   if (!parsed) {
     throw new Error(`Falha ao gerar fala para ${character.name}`);
   }
 
-  return {
-    characterId: character.id,
-    miniSpeech: parsed.miniSpeech,
-    summary: parsed.summary,
-    keywords: parsed.keywords,
-    questionToUser: parsed.questionToUser,
+  const timestamp = Date.now();
+
+  const debugCall: LLMCall = {
+    id: `llm-char-${character.id}-${timestamp}`,
+    agent: "character",
+    characterName: character.name,
+    timestamp: new Date(),
+    prompt: {
+      system: systemPrompt,
+      user: userPrompt,
+    },
+    response: JSON.stringify(parsed, null, 2),
+    durationMs,
   };
+
+  return {
+    utterance: {
+      characterId: character.id,
+      miniSpeech: parsed.miniSpeech,
+      summary: parsed.summary,
+      keywords: parsed.keywords,
+      questionToUser: parsed.questionToUser,
+    },
+    debugCall,
+  };
+}
+
+interface CharactersResult {
+  utterances: Utterance[];
+  debugCalls: LLMCall[];
 }
 
 export async function runCharactersForTurn(
@@ -131,7 +163,7 @@ export async function runCharactersForTurn(
   intents: CharacterIntent[],
   characters: Character[],
   context?: string // Contexto do que foi dito antes
-): Promise<Utterance[]> {
+): Promise<CharactersResult> {
   const promises = intents.map((intent) => {
     const character = characters.find((c) => c.id === intent.characterId);
     if (!character) {
@@ -140,5 +172,10 @@ export async function runCharactersForTurn(
     return runCharacterWithLLM(character, intent, state, characters, context);
   });
 
-  return Promise.all(promises);
+  const results = await Promise.all(promises);
+
+  return {
+    utterances: results.map((r) => r.utterance),
+    debugCalls: results.map((r) => r.debugCall),
+  };
 }

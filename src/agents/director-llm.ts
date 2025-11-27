@@ -13,6 +13,7 @@ import type {
   CharacterIntent,
   PathOption,
   DebateNode,
+  LLMCall,
 } from "../domain/types";
 
 // =============================================================================
@@ -50,6 +51,7 @@ interface SetupResult {
   pathOptions: PathOption[];
   shouldInvokeTeacher: boolean;
   teacherHint?: string;
+  debugCall: LLMCall;
 }
 
 export async function runDirectorSetup(
@@ -60,6 +62,8 @@ export async function runDirectorSetup(
 "${userMessage}"
 
 Crie o debate inicial.`;
+
+  const startTime = Date.now();
 
   const completion = await getOpenAI().chat.completions.parse({
     model: "gpt-4o-mini",
@@ -74,6 +78,7 @@ Crie o debate inicial.`;
     temperature: 0.7,
   });
 
+  const durationMs = Date.now() - startTime;
   const parsed = completion.choices[0]?.message?.parsed;
 
   if (!parsed) {
@@ -81,6 +86,19 @@ Crie o debate inicial.`;
   }
 
   const timestamp = Date.now();
+
+  // Criar debug call
+  const debugCall: LLMCall = {
+    id: `llm-setup-${timestamp}`,
+    agent: "director-setup",
+    timestamp: new Date(),
+    prompt: {
+      system: SETUP_SYSTEM_PROMPT,
+      user: userPrompt,
+    },
+    response: JSON.stringify(parsed, null, 2),
+    durationMs,
+  };
 
   // Gerar IDs para personagens
   const characters: Character[] = parsed.generatedCharacters.map((c, i) => ({
@@ -132,6 +150,7 @@ Crie o debate inicial.`;
     pathOptions,
     shouldInvokeTeacher: parsed.shouldInvokeTeacher,
     teacherHint: parsed.teacherHint ?? undefined,
+    debugCall,
   };
 }
 
@@ -171,16 +190,22 @@ ${JSON.stringify(
 - A disputa central deve mostrar os dois lados do debate`;
 }
 
+interface DirectorResult {
+  output: DirectorOutput;
+  debugCall: LLMCall;
+}
+
 export async function runDirectorWithLLM(
   input: DirectorInput,
   context?: string // Contexto dos turnos anteriores
-): Promise<DirectorOutput> {
+): Promise<DirectorResult> {
   const { userMessage, state } = input;
 
   // Usar personagens do state ou fallback para legado
   const availableCharacters =
     state.characters.length > 0 ? state.characters : legacyCharacters;
 
+  const systemPrompt = buildNormalSystemPrompt(availableCharacters);
   let userPrompt = "";
 
   // Adicionar contexto se disponível
@@ -199,47 +224,68 @@ ${availableCharacters.map((c) => c.name).join(", ")}
 
 Decida o próximo passo do debate. Leve em conta o contexto anterior para manter continuidade.`;
 
+  const startTime = Date.now();
+
   const completion = await getOpenAI().chat.completions.parse({
     model: "gpt-4o-mini",
     messages: [
-      { role: "system", content: buildNormalSystemPrompt(availableCharacters) },
+      { role: "system", content: systemPrompt },
       { role: "user", content: userPrompt },
     ],
     response_format: zodResponseFormat(DirectorOutputSchema, "director_output"),
     temperature: 0.7,
   });
 
+  const durationMs = Date.now() - startTime;
   const parsed = completion.choices[0]?.message?.parsed;
 
   if (!parsed) {
     throw new Error("Falha ao parsear resposta do modelo");
   }
 
-  return {
-    updatedNode: {
-      id: `node-${Date.now()}`,
-      topic: parsed.updatedNode.topic,
-      focus: parsed.updatedNode.focus,
-      depthLevel: parsed.updatedNode.depthLevel,
-      sceneMode: parsed.updatedNode.sceneMode,
-      activeCharacterIds: parsed.updatedNode.activeCharacterIds,
-      pedagogicObjective: parsed.updatedNode.pedagogicObjective,
-      centralDispute: parsed.updatedNode.centralDispute ?? undefined,
+  const timestamp = Date.now();
+
+  // Criar debug call
+  const debugCall: LLMCall = {
+    id: `llm-director-${timestamp}`,
+    agent: "director",
+    timestamp: new Date(),
+    prompt: {
+      system: systemPrompt,
+      user: userPrompt,
     },
-    characterIntents: parsed.characterIntents.map((ci) => ({
-      characterId: ci.characterId,
-      intent: ci.intent,
-      targetCharacterId: ci.targetCharacterId ?? undefined,
-    })),
-    pathOptions: parsed.pathOptions.map((p, i) => ({
-      id: `path-${Date.now()}-${i}`,
-      label: p.label,
-      description: p.description,
-      type: p.type,
-      targetNodeHint: `node-${p.type}-${Date.now()}`,
-    })),
-    shouldInvokeTeacher: parsed.shouldInvokeTeacher,
-    teacherHint: parsed.teacherHint ?? undefined,
+    response: JSON.stringify(parsed, null, 2),
+    durationMs,
+  };
+
+  return {
+    output: {
+      updatedNode: {
+        id: `node-${timestamp}`,
+        topic: parsed.updatedNode.topic,
+        focus: parsed.updatedNode.focus,
+        depthLevel: parsed.updatedNode.depthLevel,
+        sceneMode: parsed.updatedNode.sceneMode,
+        activeCharacterIds: parsed.updatedNode.activeCharacterIds,
+        pedagogicObjective: parsed.updatedNode.pedagogicObjective,
+        centralDispute: parsed.updatedNode.centralDispute ?? undefined,
+      },
+      characterIntents: parsed.characterIntents.map((ci) => ({
+        characterId: ci.characterId,
+        intent: ci.intent,
+        targetCharacterId: ci.targetCharacterId ?? undefined,
+      })),
+      pathOptions: parsed.pathOptions.map((p, i) => ({
+        id: `path-${timestamp}-${i}`,
+        label: p.label,
+        description: p.description,
+        type: p.type,
+        targetNodeHint: `node-${p.type}-${timestamp}`,
+      })),
+      shouldInvokeTeacher: parsed.shouldInvokeTeacher,
+      teacherHint: parsed.teacherHint ?? undefined,
+    },
+    debugCall,
   };
 }
 

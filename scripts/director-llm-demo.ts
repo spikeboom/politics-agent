@@ -70,18 +70,20 @@ ${COLORS.reset}
       });
       const elapsed = Date.now() - startTime;
 
+      const directorOutput = output.output;
+
       section(`Nó Atualizado (${elapsed}ms)`);
-      console.log(`  Tópico: ${output.updatedNode.topic}`);
-      console.log(`  Foco: ${output.updatedNode.focus}`);
-      console.log(`  Nível: ${output.updatedNode.depthLevel}`);
-      console.log(`  Modo: ${output.updatedNode.sceneMode}`);
-      console.log(`  Objetivo: ${output.updatedNode.pedagogicObjective}`);
-      if (output.updatedNode.centralDispute) {
-        console.log(`  Disputa: ${output.updatedNode.centralDispute}`);
+      console.log(`  Tópico: ${directorOutput.updatedNode.topic}`);
+      console.log(`  Foco: ${directorOutput.updatedNode.focus}`);
+      console.log(`  Nível: ${directorOutput.updatedNode.depthLevel}`);
+      console.log(`  Modo: ${directorOutput.updatedNode.sceneMode}`);
+      console.log(`  Objetivo: ${directorOutput.updatedNode.pedagogicObjective}`);
+      if (directorOutput.updatedNode.centralDispute) {
+        console.log(`  Disputa: ${directorOutput.updatedNode.centralDispute}`);
       }
 
       section("Personagens Convocados");
-      output.characterIntents.forEach((intent) => {
+      directorOutput.characterIntents.forEach((intent) => {
         const char = characters.find((c) => c.id === intent.characterId);
         const targetChar = intent.targetCharacterId
           ? characters.find((c) => c.id === intent.targetCharacterId)
@@ -99,16 +101,16 @@ ${COLORS.reset}
       });
 
       section("Caminhos Disponíveis");
-      output.pathOptions.forEach((path, idx) => {
+      directorOutput.pathOptions.forEach((path, idx) => {
         console.log(`  ${COLORS.magenta}[${idx + 1}]${COLORS.reset} ${path.label}`);
         console.log(`      ${COLORS.dim}${path.description} (${path.type})${COLORS.reset}`);
       });
 
-      if (output.shouldInvokeTeacher) {
+      if (directorOutput.shouldInvokeTeacher) {
         section("🎓 Professor Pedagógico");
         console.log(`  ${COLORS.green}Ativo!${COLORS.reset}`);
-        if (output.teacherHint) {
-          console.log(`  Hint: ${output.teacherHint}`);
+        if (directorOutput.teacherHint) {
+          console.log(`  Hint: ${directorOutput.teacherHint}`);
         }
       }
     } catch (error) {

@@ -97,26 +97,28 @@ ${COLORS.reset}
     });
     console.log(`${COLORS.green}✓ Diretor respondeu em ${Date.now() - startDirector}ms${COLORS.reset}\n`);
 
+    const dirOutput = directorOutput.output;
+
     console.log(`${COLORS.yellow}Personagens convocados:${COLORS.reset}`);
-    directorOutput.characterIntents.forEach((intent) => {
+    dirOutput.characterIntents.forEach((intent) => {
       const char = characters.find((c) => c.id === intent.characterId);
       console.log(`  • ${char?.name} (${char?.spectrum}) → ${intent.intent}`);
     });
 
     header("FASE 2: Personagens geram suas falas (em paralelo)");
-    console.log(`${COLORS.dim}Aguardando ${directorOutput.characterIntents.length} personagens...${COLORS.reset}\n`);
+    console.log(`${COLORS.dim}Aguardando ${dirOutput.characterIntents.length} personagens...${COLORS.reset}\n`);
 
     const startChars = Date.now();
-    const utterances = await runCharactersForTurn(
-      { ...initialConversationState, currentNode: directorOutput.updatedNode },
-      directorOutput.characterIntents,
+    const charactersResult = await runCharactersForTurn(
+      { ...initialConversationState, currentNode: dirOutput.updatedNode },
+      dirOutput.characterIntents,
       characters
     );
     console.log(`${COLORS.green}✓ Todos responderam em ${Date.now() - startChars}ms${COLORS.reset}\n`);
 
     header("DEBATE");
 
-    for (const utterance of utterances) {
+    for (const utterance of charactersResult.utterances) {
       const char = characters.find((c) => c.id === utterance.characterId);
       if (char) {
         speechBubble(
@@ -131,7 +133,7 @@ ${COLORS.reset}
     }
 
     header("CAMINHOS DISPONÍVEIS");
-    directorOutput.pathOptions.forEach((path, idx) => {
+    dirOutput.pathOptions.forEach((path, idx) => {
       console.log(`  ${COLORS.magenta}[${idx + 1}]${COLORS.reset} ${path.label}`);
       console.log(`      ${COLORS.dim}${path.description}${COLORS.reset}\n`);
     });

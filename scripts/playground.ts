@@ -152,17 +152,19 @@ async function processTurn(userMessage: string) {
       `${COLORS.dim}Diretor: ${Date.now() - startDirector}ms${COLORS.reset}`
     );
 
+    const dirOutput = directorOutput.output;
+
     // Atualiza estado
     conversationState = {
       ...conversationState,
-      currentNode: directorOutput.updatedNode,
+      currentNode: dirOutput.updatedNode,
     };
 
     // Fase 2: Personagens em paralelo
     const startChars = Date.now();
-    const utterances = await runCharactersForTurn(
+    const charactersResult = await runCharactersForTurn(
       conversationState,
-      directorOutput.characterIntents,
+      dirOutput.characterIntents,
       characters
     );
     console.log(
@@ -172,7 +174,7 @@ async function processTurn(userMessage: string) {
     // Exibe debate
     header(`TURNO ${turnCount} - ${conversationState.currentNode.focus}`);
 
-    for (const utterance of utterances) {
+    for (const utterance of charactersResult.utterances) {
       const char = characters.find((c) => c.id === utterance.characterId);
       if (char) {
         speechBubble(
@@ -185,9 +187,9 @@ async function processTurn(userMessage: string) {
     }
 
     // Mostra caminhos
-    if (directorOutput.pathOptions.length > 0) {
+    if (dirOutput.pathOptions.length > 0) {
       console.log(`${COLORS.magenta}Caminhos disponiveis:${COLORS.reset}`);
-      directorOutput.pathOptions.forEach((p, idx) => {
+      dirOutput.pathOptions.forEach((p, idx) => {
         console.log(`  ${COLORS.cyan}[${idx + 1}]${COLORS.reset} ${p.label}`);
         console.log(`      ${COLORS.dim}${p.description}${COLORS.reset}`);
       });
@@ -195,9 +197,9 @@ async function processTurn(userMessage: string) {
     }
 
     // Dica do professor
-    if (directorOutput.shouldInvokeTeacher && directorOutput.teacherHint) {
+    if (dirOutput.shouldInvokeTeacher && dirOutput.teacherHint) {
       console.log(
-        `${COLORS.yellow}Professor:${COLORS.reset} ${directorOutput.teacherHint}\n`
+        `${COLORS.yellow}Professor:${COLORS.reset} ${dirOutput.teacherHint}\n`
       );
     }
   } catch (error) {

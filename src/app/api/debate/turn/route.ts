@@ -6,7 +6,7 @@ import {
 } from "@/agents/director-llm";
 import { runCharactersForTurn } from "@/agents/character-llm";
 import { buildContext, buildCharacterContext } from "@/lib/context";
-import type { ConversationState, HistoryNode, PathOption } from "@/domain/types";
+import type { ConversationState, HistoryNode, PathOption, LLMCall } from "@/domain/types";
 
 export async function POST(request: NextRequest) {
   try {
@@ -33,10 +33,14 @@ export async function POST(request: NextRequest) {
       ? buildCharacterContext(recentHistory, chosenPath, state.characters)
       : "";
 
+    // Coletar debug calls
+    const debugCalls: LLMCall[] = [];
+
     // Detectar primeiro turno (setup mode)
     if (isFirstTurn(state)) {
       // SETUP MODE: gerar tema, personagens, tudo do zero
       const setupResult = await runDirectorSetup(userMessage);
+      debugCalls.push(setupResult.debugCall);
 
       // Criar estado atualizado com personagens gerados
       const updatedState: ConversationState = {
@@ -46,48 +50,53 @@ export async function POST(request: NextRequest) {
       };
 
       // Gerar falas dos personagens
-      const utterances = await runCharactersForTurn(
+      const charactersResult = await runCharactersForTurn(
         updatedState,
         setupResult.characterIntents,
         setupResult.characters // passar personagens gerados
       );
+      debugCalls.push(...charactersResult.debugCalls);
 
       return NextResponse.json({
-        utterances,
+        utterances: charactersResult.utterances,
         pathOptions: setupResult.pathOptions,
         updatedState,
         generatedCharacters: setupResult.characters,
         teacherHint: setupResult.shouldInvokeTeacher
           ? setupResult.teacherHint
           : null,
+        debugCalls,
       });
     }
 
     // NORMAL MODE: usar personagens existentes
-    const directorOutput = await runDirectorWithLLM(
+    const directorResult = await runDirectorWithLLM(
       { userMessage, state },
       context // Passar contexto para o Director
     );
+    debugCalls.push(directorResult.debugCall);
 
     const updatedState: ConversationState = {
       ...state,
-      currentNode: directorOutput.updatedNode,
+      currentNode: directorResult.output.updatedNode,
     };
 
-    const utterances = await runCharactersForTurn(
+    const charactersResult = await runCharactersForTurn(
       updatedState,
-      directorOutput.characterIntents,
+      directorResult.output.characterIntents,
       state.characters,
       characterContext // Passar contexto para os personagens
     );
+    debugCalls.push(...charactersResult.debugCalls);
 
     return NextResponse.json({
-      utterances,
-      pathOptions: directorOutput.pathOptions,
+      utterances: charactersResult.utterances,
+      pathOptions: directorResult.output.pathOptions,
       updatedState,
-      teacherHint: directorOutput.shouldInvokeTeacher
-        ? directorOutput.teacherHint
+      teacherHint: directorResult.output.shouldInvokeTeacher
+        ? directorResult.output.teacherHint
         : null,
+      debugCalls,
     });
   } catch (error) {
     console.error("Erro no turno:", error);

@@ -217,3 +217,26 @@ export interface HistoryTree {
   currentNodeId: string | null;
   rootId: string | null;
 }
+
+// -----------------------------------------------------------------------------
+// Debug Info (para visualizar prompts e respostas)
+// -----------------------------------------------------------------------------
+
+export interface LLMCall {
+  id: string;
+  agent: "director" | "director-setup" | "character" | "personality-generator";
+  characterName?: string; // Para calls de personagem
+  timestamp: Date;
+  prompt: {
+    system: string;
+    user: string;
+  };
+  response: string; // JSON stringified da resposta
+  durationMs?: number;
+}
+
+export interface TurnDebugInfo {
+  turnNumber: number;
+  timestamp: Date;
+  calls: LLMCall[];
+}
