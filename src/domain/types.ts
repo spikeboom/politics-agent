@@ -177,7 +177,7 @@ export interface TeacherOutput {
 }
 
 // -----------------------------------------------------------------------------
-// Turn History (Historico de Turnos para Visualizacao)
+// Turn History (Historico de Turnos para Visualizacao) - LEGADO
 // -----------------------------------------------------------------------------
 
 export interface TurnHistoryItem {
@@ -187,4 +187,33 @@ export interface TurnHistoryItem {
   userMessage: string;
   chosenPath?: string;
   timestamp: Date;
+}
+
+// -----------------------------------------------------------------------------
+// History Tree (Árvore de Histórico com Branches)
+// -----------------------------------------------------------------------------
+
+export interface HistoryNode {
+  id: string;
+  parentId: string | null;
+  children: string[]; // IDs dos filhos
+  turnNumber: number;
+  branchLabel?: string; // "principal", "alternativo 1", etc.
+
+  // Dados do turno
+  debateNode: DebateNode;
+  utterances: Utterance[];
+  userMessage: string;
+  chosenPath?: string;
+  timestamp: Date;
+
+  // Estado completo para restaurar
+  characters: Character[];
+  pathOptions: PathOption[];
+}
+
+export interface HistoryTree {
+  nodes: Record<string, HistoryNode>;
+  currentNodeId: string | null;
+  rootId: string | null;
 }
