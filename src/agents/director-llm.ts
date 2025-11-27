@@ -33,7 +33,7 @@ O usuário está INICIANDO uma nova sessão. Sua tarefa é:
 - Mínimo 2, máximo 4 personagens
 - Espectros políticos DIVERSOS (não repetir o mesmo)
 - Pelo menos 1 com tom "tecnico" e 1 com tom "popular"
-- Nomes fictícios brasileiros (ex: Carlos, Marina, Roberto)
+- Nomes fictícios brasileiros ÚNICOS (cada personagem DEVE ter um nome diferente)
 - Descrição relacionada ao tema (1-2 frases)
 - 3 goals específicos para este tema (não genéricos)
 
@@ -172,7 +172,8 @@ ${JSON.stringify(
 }
 
 export async function runDirectorWithLLM(
-  input: DirectorInput
+  input: DirectorInput,
+  context?: string // Contexto dos turnos anteriores
 ): Promise<DirectorOutput> {
   const { userMessage, state } = input;
 
@@ -180,17 +181,23 @@ export async function runDirectorWithLLM(
   const availableCharacters =
     state.characters.length > 0 ? state.characters : legacyCharacters;
 
-  const userPrompt = `## Estado Atual do Debate
+  let userPrompt = "";
+
+  // Adicionar contexto se disponível
+  if (context) {
+    userPrompt += `## Contexto do Debate (o que foi dito antes)\n${context}\n\n`;
+  }
+
+  userPrompt += `## Estado Atual do Debate
 ${JSON.stringify(state.currentNode, null, 2)}
 
-## Histórico
-Nós visitados: ${state.history.length}
-Personagens ativos: ${availableCharacters.map((c) => c.name).join(", ")}
+## Personagens ativos
+${availableCharacters.map((c) => c.name).join(", ")}
 
 ## Mensagem do Usuário
 "${userMessage}"
 
-Decida o próximo passo do debate.`;
+Decida o próximo passo do debate. Leve em conta o contexto anterior para manter continuidade.`;
 
   const completion = await getOpenAI().chat.completions.parse({
     model: "gpt-4o-mini",

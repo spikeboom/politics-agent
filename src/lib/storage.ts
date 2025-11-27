@@ -1,6 +1,8 @@
 import type { HistoryTree } from "@/domain/types";
+import type { PoliticalPersonality } from "@/domain/personalities";
 
 const STORAGE_KEY = "politics-debate-history";
+const PERSONALITY_POOL_KEY = "politics-personality-pool";
 
 export function saveHistoryTree(tree: HistoryTree): void {
   if (typeof window === "undefined") return;
@@ -37,4 +39,38 @@ export function loadHistoryTree(): HistoryTree | null {
 export function clearHistoryTree(): void {
   if (typeof window === "undefined") return;
   localStorage.removeItem(STORAGE_KEY);
+}
+
+// =============================================================================
+// PERSONALITY POOL STORAGE
+// =============================================================================
+
+export function savePersonalityPool(pool: PoliticalPersonality[]): void {
+  if (typeof window === "undefined") return;
+
+  try {
+    const serialized = JSON.stringify(pool);
+    localStorage.setItem(PERSONALITY_POOL_KEY, serialized);
+  } catch (error) {
+    console.error("Erro ao salvar pool de personalidades:", error);
+  }
+}
+
+export function loadPersonalityPool(): PoliticalPersonality[] | null {
+  if (typeof window === "undefined") return null;
+
+  try {
+    const serialized = localStorage.getItem(PERSONALITY_POOL_KEY);
+    if (!serialized) return null;
+
+    return JSON.parse(serialized) as PoliticalPersonality[];
+  } catch (error) {
+    console.error("Erro ao carregar pool de personalidades:", error);
+    return null;
+  }
+}
+
+export function clearPersonalityPool(): void {
+  if (typeof window === "undefined") return;
+  localStorage.removeItem(PERSONALITY_POOL_KEY);
 }

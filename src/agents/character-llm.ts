@@ -47,7 +47,8 @@ function buildUserPrompt(
   character: Character,
   intent: CharacterIntent,
   state: ConversationState,
-  targetCharacter?: Character
+  targetCharacter?: Character,
+  context?: string // Contexto do que foi dito antes
 ): string {
   const intentDescriptions: Record<string, string> = {
     apresentar_argumento: "Apresente seu argumento principal sobre o tema",
@@ -60,7 +61,14 @@ function buildUserPrompt(
     defender: "Defenda sua posição contra críticas",
   };
 
-  return `## Contexto do Debate
+  let prompt = "";
+
+  // Adicionar contexto do que foi dito antes
+  if (context) {
+    prompt += `## O que foi dito antes\n${context}\n\n`;
+  }
+
+  prompt += `## Contexto do Debate
 Tema: ${state.currentNode.topic}
 Foco atual: ${state.currentNode.focus}
 Nível: ${state.currentNode.depthLevel}
@@ -69,14 +77,19 @@ ${state.currentNode.centralDispute ? `Disputa central: ${state.currentNode.centr
 ## Sua Tarefa
 ${intentDescriptions[intent.intent]}
 
+${context ? "Leve em conta o que foi dito antes para manter continuidade e não repetir argumentos." : ""}
+
 Gere seu mini-discurso agora.`;
+
+  return prompt;
 }
 
 export async function runCharacterWithLLM(
   character: Character,
   intent: CharacterIntent,
   state: ConversationState,
-  allCharacters: Character[]
+  allCharacters: Character[],
+  context?: string // Contexto do que foi dito antes
 ): Promise<Utterance> {
   const targetCharacter = intent.targetCharacterId
     ? allCharacters.find((c) => c.id === intent.targetCharacterId)
@@ -88,7 +101,7 @@ export async function runCharacterWithLLM(
       { role: "system", content: buildCharacterSystemPrompt(character) },
       {
         role: "user",
-        content: buildUserPrompt(character, intent, state, targetCharacter),
+        content: buildUserPrompt(character, intent, state, targetCharacter, context),
       },
     ],
     response_format: zodResponseFormat(
@@ -116,14 +129,15 @@ export async function runCharacterWithLLM(
 export async function runCharactersForTurn(
   state: ConversationState,
   intents: CharacterIntent[],
-  characters: Character[]
+  characters: Character[],
+  context?: string // Contexto do que foi dito antes
 ): Promise<Utterance[]> {
   const promises = intents.map((intent) => {
     const character = characters.find((c) => c.id === intent.characterId);
     if (!character) {
       throw new Error(`Personagem não encontrado: ${intent.characterId}`);
     }
-    return runCharacterWithLLM(character, intent, state, characters);
+    return runCharacterWithLLM(character, intent, state, characters, context);
   });
 
   return Promise.all(promises);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   SpeechBubble,
   PathOptions,
@@ -10,12 +10,14 @@ import {
   LearningPanel,
 } from "./components";
 import { useHistoryTree } from "@/hooks/useHistoryTree";
+import { usePersonalityPool } from "@/hooks/usePersonalityPool";
 import { emptyConversationState } from "@/domain";
 import type {
   ConversationState,
   Utterance,
   PathOption,
   Character,
+  HistoryNode,
 } from "@/domain/types";
 
 interface TurnResponse {
@@ -34,6 +36,7 @@ export default function Home() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showSidebar, setShowSidebar] = useState(true);
+  const [pendingPath, setPendingPath] = useState<PathOption | null>(null);
 
   const {
     tree,
@@ -49,6 +52,37 @@ export default function Home() {
     hasHistory,
   } = useHistoryTree();
 
+  const {
+    pool: personalityPool,
+    isLoaded: poolLoaded,
+    hasPool,
+    generatePool,
+    resetPool,
+    isLoading: poolLoading,
+  } = usePersonalityPool();
+
+  // Gerar pool de personalidades se não existir (nova sessão)
+  const poolGeneratedRef = useRef(false);
+  useEffect(() => {
+    if (poolLoaded && !hasPool && !poolLoading && !poolGeneratedRef.current) {
+      poolGeneratedRef.current = true;
+      generatePool();
+    }
+  }, [poolLoaded, hasPool, poolLoading, generatePool]);
+
+  // Helper: obter últimos N turnos para contexto
+  const getRecentHistory = (maxTurns: number = 3): HistoryNode[] => {
+    const path = getPathToRoot();
+    const nodes: HistoryNode[] = [];
+
+    for (const nodeId of path.slice(-maxTurns)) {
+      const node = tree.nodes[nodeId];
+      if (node) nodes.push(node);
+    }
+
+    return nodes;
+  };
+
   // Restaurar estado quando navegar para um nó
   useEffect(() => {
     const currentNode = getCurrentNode();
@@ -63,18 +97,23 @@ export default function Home() {
     }
   }, [tree.currentNodeId, getCurrentNode]);
 
-  const processTurn = async (userMessage: string) => {
+  const processTurn = async (userMessage: string, chosenPath?: PathOption) => {
     setIsLoading(true);
     setError(null);
 
-    // Se estiver em nó antigo, marcar que está criando branch
-    const isCreatingBranch = isAtOldNode();
+    // Obter histórico recente para contexto
+    const recentHistory = getRecentHistory(3);
 
     try {
       const response = await fetch("/api/debate/turn", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userMessage, state }),
+        body: JSON.stringify({
+          userMessage,
+          state,
+          recentHistory,
+          chosenPath,
+        }),
       });
 
       if (!response.ok) {
@@ -106,7 +145,8 @@ export default function Home() {
   const handlePathSelect = (option: PathOption) => {
     // Marcar caminho escolhido no nó atual
     markChosenPath(option.label);
-    processTurn(`Quero ${option.label.toLowerCase()}`);
+    // Passar o caminho escolhido para o processTurn
+    processTurn(`Quero ${option.label.toLowerCase()}`, option);
   };
 
   const handleNavigate = (nodeId: string) => {
@@ -116,6 +156,8 @@ export default function Home() {
 
   const handleReset = () => {
     resetHistory();
+    resetPool(); // Limpar pool para gerar novas personalidades na próxima sessão
+    poolGeneratedRef.current = false; // Permitir geração de novo pool
     setState(emptyConversationState);
     setUtterances([]);
     setPathOptions([]);
@@ -129,11 +171,23 @@ export default function Home() {
   const turnCount = treeNodes.length;
   const atOldNode = isAtOldNode();
 
-  // Aguardar carregar localStorage
-  if (!isLoaded) {
+  // Aguardar carregar localStorage e pool de personalidades
+  if (!isLoaded || !poolLoaded) {
     return (
       <div className="min-h-screen bg-gray-100 flex items-center justify-center">
         <div className="text-gray-500">Carregando...</div>
+      </div>
+    );
+  }
+
+  // Mostrar loading enquanto gera o pool de personalidades
+  if (poolLoading) {
+    return (
+      <div className="min-h-screen bg-gray-100 flex items-center justify-center">
+        <div className="text-center">
+          <div className="inline-block animate-spin rounded-full h-8 w-8 border-4 border-blue-600 border-t-transparent"></div>
+          <p className="mt-2 text-gray-600">Preparando personalidades...</p>
+        </div>
       </div>
     );
   }

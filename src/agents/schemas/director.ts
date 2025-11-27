@@ -104,7 +104,7 @@ export const DirectorSetupOutputSchema = z.object({
             "centrista",
           ])
           .describe("Espectro político do personagem"),
-        name: z.string().describe("Nome fictício brasileiro"),
+        name: z.string().describe("Nome fictício brasileiro ÚNICO (não repetir nomes entre personagens)"),
         tone: z
           .enum(["moderado", "inflamado", "tecnico", "popular"])
           .describe("Tom de fala"),
@@ -118,7 +118,7 @@ export const DirectorSetupOutputSchema = z.object({
     )
     .min(2)
     .max(4)
-    .describe("Personagens gerados para o tema (2-4)"),
+    .describe("Personagens gerados para o tema (2-4, cada um com nome ÚNICO e espectro diferente)"),
   characterIntents: z
     .array(
       z.object({

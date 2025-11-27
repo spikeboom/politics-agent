@@ -5,14 +5,17 @@ import {
   isFirstTurn,
 } from "@/agents/director-llm";
 import { runCharactersForTurn } from "@/agents/character-llm";
-import type { ConversationState, Character } from "@/domain/types";
+import { buildContext, buildCharacterContext } from "@/lib/context";
+import type { ConversationState, HistoryNode, PathOption } from "@/domain/types";
 
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { userMessage, state } = body as {
+    const { userMessage, state, recentHistory, chosenPath } = body as {
       userMessage: string;
       state: ConversationState;
+      recentHistory?: HistoryNode[]; // Últimos 3 turnos para contexto
+      chosenPath?: PathOption; // Caminho escolhido pelo usuário
     };
 
     if (!userMessage || !state) {
@@ -21,6 +24,14 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
+
+    // Montar contexto a partir do histórico
+    const context = recentHistory
+      ? buildContext(recentHistory, chosenPath)
+      : "";
+    const characterContext = recentHistory
+      ? buildCharacterContext(recentHistory, chosenPath, state.characters)
+      : "";
 
     // Detectar primeiro turno (setup mode)
     if (isFirstTurn(state)) {
@@ -53,10 +64,10 @@ export async function POST(request: NextRequest) {
     }
 
     // NORMAL MODE: usar personagens existentes
-    const directorOutput = await runDirectorWithLLM({
-      userMessage,
-      state,
-    });
+    const directorOutput = await runDirectorWithLLM(
+      { userMessage, state },
+      context // Passar contexto para o Director
+    );
 
     const updatedState: ConversationState = {
       ...state,
@@ -66,7 +77,8 @@ export async function POST(request: NextRequest) {
     const utterances = await runCharactersForTurn(
       updatedState,
       directorOutput.characterIntents,
-      state.characters // usar personagens do estado
+      state.characters,
+      characterContext // Passar contexto para os personagens
     );
 
     return NextResponse.json({
