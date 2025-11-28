@@ -125,9 +125,20 @@ export interface DirectorInput {
   state: ConversationState;
 }
 
+export interface CharacterSwap {
+  removeCharacterId: string;
+  newCharacter: {
+    personalityId: string;
+    name: string;
+    description: string;
+    goals: string[];
+  };
+}
+
 export interface DirectorOutput {
   updatedNode: DebateNode;
   characterIntents: CharacterIntent[];
+  characterSwap?: CharacterSwap;
   pathOptions: PathOption[];
   shouldInvokeTeacher: boolean;
   teacherHint?: string;

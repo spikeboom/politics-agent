@@ -27,6 +27,7 @@ interface TurnResponse {
   pathOptions: PathOption[];
   updatedState: ConversationState;
   generatedCharacters?: Character[];
+  swappedCharacter?: Character;
   teacherHint: string | null;
   debugCalls?: LLMCall[];
 }
@@ -42,6 +43,7 @@ export default function Home() {
   const [pendingPath, setPendingPath] = useState<PathOption | null>(null);
   const [debugCalls, setDebugCalls] = useState<LLMCall[]>([]);
   const [sidebarTab, setSidebarTab] = useState<"debate" | "debug">("debate");
+  const [swapNotification, setSwapNotification] = useState<string | null>(null);
 
   const {
     tree,
@@ -118,6 +120,7 @@ export default function Home() {
           state,
           recentHistory,
           chosenPath,
+          personalityPool, // Passar pool para rotação
         }),
       });
 
@@ -140,6 +143,15 @@ export default function Home() {
       setUtterances(data.utterances);
       setPathOptions(data.pathOptions);
       setTeacherHint(data.teacherHint);
+
+      // Notificar troca de personagem
+      if (data.swappedCharacter) {
+        setSwapNotification(
+          `Novo personagem: ${data.swappedCharacter.name} (${data.swappedCharacter.spectrum})`
+        );
+        // Limpar notificação após 5 segundos
+        setTimeout(() => setSwapNotification(null), 5000);
+      }
 
       // Acumular debug calls
       if (data.debugCalls) {
@@ -175,6 +187,7 @@ export default function Home() {
     setError(null);
     setDebugCalls([]);
     setSidebarTab("debate");
+    setSwapNotification(null);
   };
 
   const characters = state.characters;
@@ -341,14 +354,14 @@ export default function Home() {
             {/* Utterances */}
             {!isLoading && utterances.length > 0 && (
               <div className="mb-6">
-                {utterances.map((utterance) => {
+                {utterances.map((utterance, idx) => {
                   const character = characters.find(
                     (c) => c.id === utterance.characterId
                   );
                   if (!character) return null;
                   return (
                     <SpeechBubble
-                      key={utterance.characterId}
+                      key={`${utterance.characterId}-${idx}`}
                       utterance={utterance}
                       character={character}
                     />
@@ -362,6 +375,15 @@ export default function Home() {
               <div className="bg-yellow-50 border border-yellow-200 p-4 rounded-lg mb-4">
                 <p className="text-yellow-800">
                   <span className="font-semibold">Professor:</span> {teacherHint}
+                </p>
+              </div>
+            )}
+
+            {/* Swap Notification */}
+            {swapNotification && (
+              <div className="bg-indigo-50 border border-indigo-200 p-3 rounded-lg mb-4 animate-pulse">
+                <p className="text-indigo-800 text-sm">
+                  <span className="font-semibold">Rotacao:</span> {swapNotification}
                 </p>
               </div>
             )}

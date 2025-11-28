@@ -6,16 +6,18 @@ import {
 } from "@/agents/director-llm";
 import { runCharactersForTurn } from "@/agents/character-llm";
 import { buildContext, buildCharacterContext } from "@/lib/context";
-import type { ConversationState, HistoryNode, PathOption, LLMCall } from "@/domain/types";
+import type { ConversationState, HistoryNode, PathOption, LLMCall, Character, CharacterSwap } from "@/domain/types";
+import type { PoliticalPersonality } from "@/domain/personalities";
 
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { userMessage, state, recentHistory, chosenPath } = body as {
+    const { userMessage, state, recentHistory, chosenPath, personalityPool } = body as {
       userMessage: string;
       state: ConversationState;
       recentHistory?: HistoryNode[]; // Últimos 3 turnos para contexto
       chosenPath?: PathOption; // Caminho escolhido pelo usuário
+      personalityPool?: PoliticalPersonality[]; // Pool para rotação de personagens
     };
 
     if (!userMessage || !state) {
@@ -72,19 +74,51 @@ export async function POST(request: NextRequest) {
     // NORMAL MODE: usar personagens existentes
     const directorResult = await runDirectorWithLLM(
       { userMessage, state },
-      context // Passar contexto para o Director
+      context, // Passar contexto para o Director
+      personalityPool // Passar pool para rotação
     );
     debugCalls.push(directorResult.debugCall);
+
+    // Processar troca de personagem se houver
+    let updatedCharacters = [...state.characters];
+    let swappedCharacter: Character | undefined;
+
+    if (directorResult.output.characterSwap) {
+      const swap = directorResult.output.characterSwap;
+      const personality = personalityPool?.find(
+        (p) => p.id === swap.newCharacter.personalityId
+      );
+
+      if (personality) {
+        // Criar novo personagem baseado na personalidade
+        const newChar: Character = {
+          id: `char-swap-${Date.now()}`,
+          name: swap.newCharacter.name,
+          spectrum: personality.id as Character["spectrum"],
+          tone: personality.defaultTone,
+          description: swap.newCharacter.description,
+          goals: swap.newCharacter.goals,
+        };
+
+        // Remover personagem antigo e adicionar novo
+        updatedCharacters = updatedCharacters.filter(
+          (c) => c.id !== swap.removeCharacterId
+        );
+        updatedCharacters.push(newChar);
+        swappedCharacter = newChar;
+      }
+    }
 
     const updatedState: ConversationState = {
       ...state,
       currentNode: directorResult.output.updatedNode,
+      characters: updatedCharacters,
     };
 
     const charactersResult = await runCharactersForTurn(
       updatedState,
       directorResult.output.characterIntents,
-      state.characters,
+      updatedCharacters, // Usar personagens atualizados
       characterContext // Passar contexto para os personagens
     );
     debugCalls.push(...charactersResult.debugCalls);
@@ -93,6 +127,7 @@ export async function POST(request: NextRequest) {
       utterances: charactersResult.utterances,
       pathOptions: directorResult.output.pathOptions,
       updatedState,
+      swappedCharacter, // Informar frontend sobre troca
       teacherHint: directorResult.output.shouldInvokeTeacher
         ? directorResult.output.teacherHint
         : null,

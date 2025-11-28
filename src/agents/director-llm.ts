@@ -5,6 +5,7 @@ import {
   DirectorSetupOutputSchema,
 } from "./schemas/director";
 import { characters as legacyCharacters } from "../domain/fixtures";
+import type { PoliticalPersonality } from "../domain/personalities";
 import type {
   DirectorInput,
   DirectorOutput,
@@ -14,6 +15,7 @@ import type {
   PathOption,
   DebateNode,
   LLMCall,
+  CharacterSwap,
 } from "../domain/types";
 
 // =============================================================================
@@ -158,16 +160,20 @@ Crie o debate inicial.`;
 // NORMAL MODE (Turnos 1+ - usa personagens existentes)
 // =============================================================================
 
-function buildNormalSystemPrompt(characters: Character[]): string {
-  return `Você é o DIRETOR DE DEBATE de um jogo educativo sobre política brasileira.
+function buildNormalSystemPrompt(
+  characters: Character[],
+  personalityPool?: PoliticalPersonality[]
+): string {
+  let prompt = `Você é o DIRETOR DE DEBATE de um jogo educativo sobre política brasileira.
 
 ## Seu Trabalho
 Dado o estado atual da conversa e a mensagem do usuário, você deve decidir:
 1. Qual o novo estado do debate (tema, foco, nível de profundidade)
 2. Quais personagens devem falar e com qual intenção
-3. Quais caminhos oferecer ao usuário para continuar
+3. Se deve TROCAR algum personagem por outro do pool (para trazer perspectivas novas)
+4. Quais caminhos oferecer ao usuário para continuar
 
-## Personagens Disponíveis
+## Personagens Atualmente no Debate
 ${JSON.stringify(
   characters.map((c) => ({
     id: c.id,
@@ -178,16 +184,57 @@ ${JSON.stringify(
   })),
   null,
   2
-)}
+)}`;
+
+  // Adicionar pool de personalidades disponíveis para troca
+  if (personalityPool && personalityPool.length > 0) {
+    // Filtrar personalidades que não estão no debate atual
+    const currentSpectrums = characters.map((c) => c.spectrum);
+    const availableForSwap = personalityPool.filter(
+      (p) => !currentSpectrums.includes(p.id as any)
+    );
+
+    if (availableForSwap.length > 0) {
+      prompt += `
+
+## Pool de Personalidades Disponíveis para Troca
+Use characterSwap para substituir um personagem atual por uma dessas personalidades quando:
+- O debate precisa de uma perspectiva diferente
+- Um personagem já falou muito (3+ turnos seguidos)
+- O tema mudou e outra visão seria mais relevante
+
+${JSON.stringify(
+  availableForSwap.map((p) => ({
+    id: p.id,
+    label: p.label,
+    description: p.description,
+    coreBelief: p.coreBelief,
+    defaultTone: p.defaultTone,
+  })),
+  null,
+  2
+)}`;
+    }
+  }
+
+  prompt += `
 
 ## Regras Importantes
 - Sempre selecione 2-3 personagens de espectros políticos DIFERENTES
+- CONSIDERE trocar personagens a cada 2-3 turnos para manter o debate dinâmico
 - Gere 3-5 caminhos variados (aprofundar, explicar, mudar perspectiva, etc)
 - Se o usuário demonstrar dúvida ou pedir explicação, ative shouldInvokeTeacher
 - Seja neutro e educativo - NUNCA seja tendencioso para nenhum lado
 - Use IDs válidos dos personagens listados acima
 - O foco deve ser específico e relacionado ao tema
-- A disputa central deve mostrar os dois lados do debate`;
+- A disputa central deve mostrar os dois lados do debate
+
+## Sobre Troca de Personagens (characterSwap)
+- Se definir characterSwap, o personagem indicado SAI e entra um NOVO baseado na personalidade do pool
+- O novo personagem deve ter nome brasileiro ÚNICO e goals relevantes ao tema atual
+- Use characterSwap = null se não quiser trocar ninguém neste turno`;
+
+  return prompt;
 }
 
 interface DirectorResult {
@@ -197,7 +244,8 @@ interface DirectorResult {
 
 export async function runDirectorWithLLM(
   input: DirectorInput,
-  context?: string // Contexto dos turnos anteriores
+  context?: string, // Contexto dos turnos anteriores
+  personalityPool?: PoliticalPersonality[] // Pool de personalidades para rotação
 ): Promise<DirectorResult> {
   const { userMessage, state } = input;
 
@@ -205,7 +253,7 @@ export async function runDirectorWithLLM(
   const availableCharacters =
     state.characters.length > 0 ? state.characters : legacyCharacters;
 
-  const systemPrompt = buildNormalSystemPrompt(availableCharacters);
+  const systemPrompt = buildNormalSystemPrompt(availableCharacters, personalityPool);
   let userPrompt = "";
 
   // Adicionar contexto se disponível
@@ -222,7 +270,8 @@ ${availableCharacters.map((c) => c.name).join(", ")}
 ## Mensagem do Usuário
 "${userMessage}"
 
-Decida o próximo passo do debate. Leve em conta o contexto anterior para manter continuidade.`;
+Decida o próximo passo do debate. Leve em conta o contexto anterior para manter continuidade.
+${personalityPool && personalityPool.length > 0 ? "Considere se é hora de trocar algum personagem por outro do pool para trazer novas perspectivas." : ""}`;
 
   const startTime = Date.now();
 
@@ -282,6 +331,17 @@ Decida o próximo passo do debate. Leve em conta o contexto anterior para manter
         type: p.type,
         targetNodeHint: `node-${p.type}-${timestamp}`,
       })),
+      characterSwap: parsed.characterSwap
+        ? {
+            removeCharacterId: parsed.characterSwap.removeCharacterId,
+            newCharacter: {
+              personalityId: parsed.characterSwap.newCharacter.personalityId,
+              name: parsed.characterSwap.newCharacter.name,
+              description: parsed.characterSwap.newCharacter.description,
+              goals: parsed.characterSwap.newCharacter.goals,
+            },
+          }
+        : undefined,
       shouldInvokeTeacher: parsed.shouldInvokeTeacher,
       teacherHint: parsed.teacherHint ?? undefined,
     },

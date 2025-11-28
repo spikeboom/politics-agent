@@ -42,6 +42,18 @@ export const DirectorOutputSchema = z.object({
       })
     )
     .describe("Lista de personagens e suas intenções"),
+  characterSwap: z
+    .object({
+      removeCharacterId: z.string().describe("ID do personagem que sai"),
+      newCharacter: z.object({
+        personalityId: z.string().describe("ID da personalidade do pool a usar"),
+        name: z.string().describe("Nome fictício brasileiro para o novo personagem"),
+        description: z.string().describe("Descrição curta do novo personagem (1-2 frases)"),
+        goals: z.array(z.string()).describe("3 objetivos específicos para este tema"),
+      }),
+    })
+    .nullable()
+    .describe("Troca de personagem: se definido, remove um e adiciona outro do pool. Use para trazer perspectivas novas."),
   pathOptions: z
     .array(
       z.object({
