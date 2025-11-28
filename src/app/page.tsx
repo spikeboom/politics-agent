@@ -393,7 +393,6 @@ export default function Home() {
                 <>
                   <LearningPanel
                     node={state.currentNode}
-                    utterances={utterances}
                     turnCount={turnCount}
                   />
                   <FlowHistory
@@ -579,7 +578,6 @@ export default function Home() {
               <div className="mt-6 lg:hidden space-y-4">
                 <LearningPanel
                   node={state.currentNode}
-                  utterances={utterances}
                   turnCount={turnCount}
                 />
                 <FlowHistory

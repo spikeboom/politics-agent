@@ -71,25 +71,8 @@ export function SpeechBubble({
           </button>
         </div>
 
-        <div className="text-gray-800 whitespace-pre-line mb-3">
+        <div className="text-gray-800 whitespace-pre-line">
           {utterance.miniSpeech}
-        </div>
-
-        <div className="border-t border-gray-200 pt-3 mt-3">
-          <p className="text-sm text-amber-700 font-medium">
-            {utterance.questionToUser}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap gap-1 mt-2">
-          {utterance.keywords.map((kw) => (
-            <span
-              key={kw}
-              className="text-xs bg-gray-200 text-gray-600 px-2 py-0.5 rounded"
-            >
-              {kw}
-            </span>
-          ))}
         </div>
       </div>
 

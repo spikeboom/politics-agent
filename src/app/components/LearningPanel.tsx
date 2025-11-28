@@ -1,8 +1,7 @@
-import type { DebateNode, Utterance } from "@/domain/types";
+import type { DebateNode } from "@/domain/types";
 
 interface LearningPanelProps {
   node: DebateNode;
-  utterances: Utterance[];
   turnCount: number;
 }
 
@@ -12,9 +11,7 @@ const depthLabels: Record<string, { label: string; color: string }> = {
   avancado: { label: "Avancado", color: "bg-red-100 text-red-800" },
 };
 
-export function LearningPanel({ node, utterances, turnCount }: LearningPanelProps) {
-  // Extrair todas as keywords unicas das falas
-  const allKeywords = [...new Set(utterances.flatMap((u) => u.keywords))];
+export function LearningPanel({ node, turnCount }: LearningPanelProps) {
   const depth = depthLabels[node.depthLevel] || depthLabels.basico;
 
   return (
@@ -62,26 +59,6 @@ export function LearningPanel({ node, utterances, turnCount }: LearningPanelProp
           <p className="text-sm text-gray-600 mt-1 italic">
             &quot;{node.centralDispute}&quot;
           </p>
-        </div>
-      )}
-
-      {/* Conceitos-Chave */}
-      {allKeywords.length > 0 && (
-        <div>
-          <h3 className="text-sm font-semibold text-gray-700 flex items-center gap-2">
-            <span className="text-lg">💡</span>
-            Conceitos Discutidos
-          </h3>
-          <div className="flex flex-wrap gap-1 mt-2">
-            {allKeywords.slice(0, 10).map((keyword) => (
-              <span
-                key={keyword}
-                className="text-xs bg-blue-50 text-blue-700 px-2 py-1 rounded-full"
-              >
-                {keyword}
-              </span>
-            ))}
-          </div>
         </div>
       )}
 

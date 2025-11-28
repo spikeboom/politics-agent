@@ -15,8 +15,6 @@ interface CharacterSpeech {
   characterId: string;
   miniSpeech: string;
   summary: string;
-  keywords: string[];
-  questionToUser: string;
 }
 
 type OnUtteranceCallback = (utterance: Utterance, debugCall: LLMCall) => void;
@@ -104,8 +102,8 @@ NÃO adicione vírgulas entre as linhas.
 NÃO envolva em array ou objeto.
 
 Exemplo de formato correto:
-{"characterId": "id1", "miniSpeech": "Fala do personagem 1...", "summary": "Resumo", "keywords": ["palavra1", "palavra2"], "questionToUser": "Pergunta?"}
-{"characterId": "id2", "miniSpeech": "Fala do personagem 2...", "summary": "Resumo", "keywords": ["palavra1", "palavra2"], "questionToUser": "Pergunta?"}
+{"characterId": "id1", "miniSpeech": "Fala do personagem 1...", "summary": "Resumo"}
+{"characterId": "id2", "miniSpeech": "Fala do personagem 2...", "summary": "Resumo"}
 
 ## Personagens para Gerar
 ${charactersDescription}`;
@@ -145,9 +143,7 @@ function tryParseJsonLine(line: string): CharacterSpeech | null {
     if (
       parsed.characterId &&
       parsed.miniSpeech &&
-      parsed.summary &&
-      parsed.keywords &&
-      parsed.questionToUser
+      parsed.summary
     ) {
       return parsed as CharacterSpeech;
     }
@@ -226,8 +222,6 @@ export async function streamCharactersForTurn(
             characterId: speech.characterId,
             miniSpeech: speech.miniSpeech,
             summary: speech.summary,
-            keywords: speech.keywords,
-            questionToUser: speech.questionToUser,
           },
           debugCall
         );
@@ -260,8 +254,6 @@ export async function streamCharactersForTurn(
           characterId: speech.characterId,
           miniSpeech: speech.miniSpeech,
           summary: speech.summary,
-          keywords: speech.keywords,
-          questionToUser: speech.questionToUser,
         },
         debugCall
       );

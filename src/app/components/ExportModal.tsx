@@ -164,7 +164,6 @@ export function ExportModal({
               spectrum: char?.spectrum,
               speech: u.miniSpeech,
               summary: u.summary,
-              keywords: u.keywords,
             };
           }),
         })),

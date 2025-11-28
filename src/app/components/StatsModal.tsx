@@ -85,17 +85,6 @@ export function StatsModal({
       .sort((a, b) => b.count - a.count)
       .slice(0, 5);
 
-    // Keywords mais usadas
-    const keywordCount: Record<string, number> = {};
-    utterances.forEach((u) => {
-      u.keywords.forEach((kw) => {
-        keywordCount[kw] = (keywordCount[kw] || 0) + 1;
-      });
-    });
-    const topKeywords = Object.entries(keywordCount)
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 10);
-
     return {
       totalCalls: debugCalls.length,
       directorSetupCalls,
@@ -111,7 +100,6 @@ export function StatsModal({
       totalUtterances: utterances.length,
       topSpectrums,
       mostActiveChars,
-      topKeywords,
     };
   }, [debugCalls, characters, turnCount, utterances]);
 
@@ -235,23 +223,6 @@ export function StatsModal({
                     className="px-3 py-1 bg-gray-100 rounded-full text-sm"
                   >
                     {spectrum} <span className="text-gray-400">({count})</span>
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Top Keywords */}
-          {stats.topKeywords.length > 0 && (
-            <div>
-              <h3 className="text-sm font-semibold text-gray-700 mb-3">Palavras-chave Mais Usadas</h3>
-              <div className="flex flex-wrap gap-2">
-                {stats.topKeywords.map(([keyword, count], idx) => (
-                  <span
-                    key={idx}
-                    className="px-2 py-1 bg-blue-50 text-blue-700 rounded text-xs"
-                  >
-                    {keyword} <span className="text-blue-400">({count})</span>
                   </span>
                 ))}
               </div>

@@ -260,8 +260,6 @@ export async function POST(request: NextRequest) {
             characterId: string;
             miniSpeech: string;
             summary: string;
-            keywords: string[];
-            questionToUser: string;
           },
           debugCall: LLMCall
         ) => {

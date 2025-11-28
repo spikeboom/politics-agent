@@ -61,7 +61,6 @@ function main() {
     falas: sampleUtterances.map((u) => ({
       personagem: u.characterId,
       resumo: u.summary,
-      pergunta: u.questionToUser,
     })),
   });
 
@@ -95,7 +94,7 @@ function main() {
     { item: "Personagens com tons diferentes", ok: new Set(characters.map(c => c.tone)).size >= 3 },
     { item: "Nós com níveis de profundidade", ok: true },
     { item: "Caminhos de diferentes tipos", ok: new Set(pathOptionsPrivatizacoes.map(p => p.type)).size >= 4 },
-    { item: "Falas com resumo e pergunta ao usuário", ok: sampleUtterances.every(u => u.summary && u.questionToUser) },
+    { item: "Falas com resumo", ok: sampleUtterances.every(u => u.summary) },
     { item: "Disputa central definida no nó", ok: !!initialNodePrivatizacoes.centralDispute },
     { item: "Objetivo pedagógico no nó", ok: !!initialNodePrivatizacoes.pedagogicObjective },
     { item: "Intents direcionáveis (crítica a outro personagem)", ok: sampleCharacterIntents.some(i => i.targetCharacterId) },

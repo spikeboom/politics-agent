@@ -60,8 +60,6 @@ export interface Utterance {
   characterId: string;
   miniSpeech: string;
   summary: string;
-  keywords: string[];
-  questionToUser: string;
 }
 
 // -----------------------------------------------------------------------------

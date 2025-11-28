@@ -31,7 +31,6 @@ ${character.goals.map((g) => `- ${g}`).join("\n")}
 - Seja didático mas não professoral
 - NUNCA cite partidos ou políticos reais contemporâneos
 - Fundamente seus argumentos (dados, lógica, exemplos históricos)
-- Termine com uma pergunta que provoque reflexão
 
 ## Formato do Mini-Discurso
 - 3 a 7 linhas
@@ -146,8 +145,6 @@ export async function runCharacterWithLLM(
       characterId: character.id,
       miniSpeech: parsed.miniSpeech,
       summary: parsed.summary,
-      keywords: parsed.keywords,
-      questionToUser: parsed.questionToUser,
     },
     debugCall,
   };

@@ -180,9 +180,6 @@ que o contribuinte paga. O setor privado tem incentivos claros para
 otimizar custos e melhorar serviços, porque senão quebra.`,
     summary:
       "Defende privatização com base em eficiência e critica uso político de estatais.",
-    keywords: ["eficiência", "incentivos", "contribuinte", "pragmatismo"],
-    questionToUser:
-      "Você acha que empresas estatais conseguem ser tão eficientes quanto privadas? Por quê?",
   },
   {
     characterId: "socialdemocrata",
@@ -193,9 +190,6 @@ explorar a população. Veja o caso da água em algumas cidades: tarifas
 dispararam e o serviço nas periferias piorou.`,
     summary:
       "Argumenta que serviços essenciais são direitos e alerta para riscos de monopólios privados.",
-    keywords: ["direitos", "monopólio", "serviços essenciais", "desigualdade"],
-    questionToUser:
-      "Existem setores que você acha que nunca deveriam ser privatizados? Quais e por quê?",
   },
 ];
 
