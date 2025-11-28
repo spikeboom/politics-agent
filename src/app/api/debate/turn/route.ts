@@ -82,6 +82,7 @@ export async function POST(request: NextRequest) {
     // Processar troca de personagem se houver
     let updatedCharacters = [...state.characters];
     let swappedCharacter: Character | undefined;
+    let removedCharacterId: string | undefined;
 
     if (directorResult.output.characterSwap) {
       const swap = directorResult.output.characterSwap;
@@ -100,6 +101,9 @@ export async function POST(request: NextRequest) {
           goals: swap.newCharacter.goals,
         };
 
+        // Guardar ID removido para atualizar intents
+        removedCharacterId = swap.removeCharacterId;
+
         // Remover personagem antigo e adicionar novo
         updatedCharacters = updatedCharacters.filter(
           (c) => c.id !== swap.removeCharacterId
@@ -109,6 +113,39 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // Corrigir characterIntents: substituir IDs inválidos
+    const validCharacterIds = new Set(updatedCharacters.map((c) => c.id));
+    let correctedIntents = directorResult.output.characterIntents.map((intent) => {
+      let characterId = intent.characterId;
+
+      // Se o ID não existe nos personagens atuais
+      if (!validCharacterIds.has(characterId)) {
+        // Se era o personagem removido, usar o novo
+        if (removedCharacterId && swappedCharacter) {
+          characterId = swappedCharacter.id;
+        } else {
+          // Tentar encontrar por nome parcial ou usar primeiro disponível
+          const match = updatedCharacters.find(
+            (c) => intent.characterId.includes(c.spectrum) || c.id.includes(intent.characterId.split("-").pop() || "")
+          );
+          characterId = match?.id || updatedCharacters[0]?.id || characterId;
+        }
+      }
+
+      return { ...intent, characterId };
+    });
+
+    // Remover intents duplicados e com IDs ainda inválidos
+    const seenIds = new Set<string>();
+    correctedIntents = correctedIntents.filter((intent) => {
+      // Filtrar IDs que ainda não existem
+      if (!validCharacterIds.has(intent.characterId)) return false;
+      // Filtrar duplicados
+      if (seenIds.has(intent.characterId)) return false;
+      seenIds.add(intent.characterId);
+      return true;
+    });
+
     const updatedState: ConversationState = {
       ...state,
       currentNode: directorResult.output.updatedNode,
@@ -117,7 +154,7 @@ export async function POST(request: NextRequest) {
 
     const charactersResult = await runCharactersForTurn(
       updatedState,
-      directorResult.output.characterIntents,
+      correctedIntents, // Usar intents corrigidos
       updatedCharacters, // Usar personagens atualizados
       characterContext // Passar contexto para os personagens
     );

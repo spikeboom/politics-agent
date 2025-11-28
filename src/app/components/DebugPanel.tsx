@@ -117,6 +117,38 @@ function LLMCallCard({ call }: { call: LLMCall }) {
 }
 
 export function DebugPanel({ calls }: DebugPanelProps) {
+  const [copied, setCopied] = useState(false);
+
+  const formatAllCalls = (): string => {
+    return calls
+      .map((call, idx) => {
+        const separator = "=".repeat(80);
+        const header = `[${idx + 1}/${calls.length}] ${getAgentLabel(call.agent)}${call.characterName ? ` - ${call.characterName}` : ""} ${call.durationMs ? `(${formatDuration(call.durationMs)})` : ""}`;
+
+        return `${separator}
+${header}
+${separator}
+
+--- SYSTEM PROMPT ---
+${call.prompt.system}
+
+--- USER PROMPT ---
+${call.prompt.user}
+
+--- RESPONSE ---
+${call.response}
+`;
+      })
+      .join("\n\n");
+  };
+
+  const handleCopyAll = async () => {
+    const text = formatAllCalls();
+    await navigator.clipboard.writeText(text);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
   if (calls.length === 0) {
     return (
       <div className="bg-white rounded-lg shadow p-4">
@@ -130,12 +162,24 @@ export function DebugPanel({ calls }: DebugPanelProps) {
 
   return (
     <div className="bg-white rounded-lg shadow p-4">
-      <h3 className="text-sm font-semibold text-gray-700 mb-3 flex items-center justify-between">
-        <span>Debug - Chamadas LLM</span>
-        <span className="text-xs bg-gray-200 px-2 py-0.5 rounded-full">
-          {calls.length} chamadas
-        </span>
-      </h3>
+      <div className="flex items-center justify-between mb-3">
+        <h3 className="text-sm font-semibold text-gray-700 flex items-center gap-2">
+          <span>Debug - Chamadas LLM</span>
+          <span className="text-xs bg-gray-200 px-2 py-0.5 rounded-full">
+            {calls.length}
+          </span>
+        </h3>
+        <button
+          onClick={handleCopyAll}
+          className={`text-xs px-2 py-1 rounded transition-colors ${
+            copied
+              ? "bg-green-100 text-green-700"
+              : "bg-gray-100 hover:bg-gray-200 text-gray-600"
+          }`}
+        >
+          {copied ? "Copiado!" : "Copiar tudo"}
+        </button>
+      </div>
 
       <div className="space-y-2 max-h-[500px] overflow-y-auto">
         {calls.map((call) => (
