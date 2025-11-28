@@ -47,6 +47,7 @@ export default function Home() {
   const [error, setError] = useState<string | null>(null);
   const [showSidebar, setShowSidebar] = useState(true);
   const [pendingPath, setPendingPath] = useState<PathOption | null>(null);
+  const [currentChosenPath, setCurrentChosenPath] = useState<string | null>(null); // Caminho escolhido no turno atual
   const [debugCalls, setDebugCalls] = useState<LLMCall[]>([]);
   const [sidebarTab, setSidebarTab] = useState<"debate" | "debug">("debate");
   const [characterTurns, setCharacterTurns] = useState<Record<string, number[]>>({}); // characterId -> turnNumbers[]
@@ -130,6 +131,7 @@ export default function Home() {
       setUtterances([]);
       setPathOptions([]);
       setTeacherHint(null);
+      setCurrentChosenPath(chosenPath?.label || null);
     });
 
     // Obter histórico recente para contexto
@@ -249,6 +251,9 @@ export default function Home() {
 
                   // Acumular debug calls
                   setDebugCalls((prev) => [...prev, ...collectedDebugCalls]);
+
+                  // Limpar o caminho escolhido (agora está salvo na árvore)
+                  setCurrentChosenPath(null);
                 }
                 break;
 
@@ -485,8 +490,8 @@ export default function Home() {
               </div>
             )}
 
-            {/* Banner do caminho escolhido */}
-            <ChosenPathBanner chosenPath={getParentChosenPath()} />
+            {/* Banner do caminho escolhido - usa estado local durante streaming, depois a árvore */}
+            <ChosenPathBanner chosenPath={currentChosenPath || getParentChosenPath()} />
 
             {/* Utterances - mostra mesmo durante loading (streaming) */}
             {utterances.length > 0 && (
