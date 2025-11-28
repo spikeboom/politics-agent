@@ -117,12 +117,13 @@ export default function Home() {
   const processTurn = async (userMessage: string, chosenPath?: PathOption) => {
     setIsLoading(true);
     setError(null);
+    setUtterances([]); // Limpar utterances para mostrar progressivamente
 
     // Obter histórico recente para contexto
     const recentHistory = getRecentHistory(3);
 
     try {
-      const response = await fetch("/api/debate/turn", {
+      const response = await fetch("/api/debate/turn-stream", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -130,7 +131,7 @@ export default function Home() {
           state,
           recentHistory,
           chosenPath,
-          personalityPool, // Passar pool para rotação
+          personalityPool,
         }),
       });
 
@@ -138,41 +139,113 @@ export default function Home() {
         throw new Error("Erro ao processar turno");
       }
 
-      const data: TurnResponse = await response.json();
+      const reader = response.body?.getReader();
+      if (!reader) {
+        throw new Error("Stream não disponível");
+      }
 
-      // Adicionar nó à árvore
-      addNode({
-        debateNode: data.updatedState.currentNode,
-        utterances: data.utterances,
-        userMessage,
-        characters: data.updatedState.characters,
-        pathOptions: data.pathOptions,
-      });
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let currentState: ConversationState | null = null;
+      let currentPathOptions: PathOption[] = [];
+      let currentTeacherHint: string | null = null;
+      const collectedUtterances: Utterance[] = [];
+      const collectedDebugCalls: LLMCall[] = [];
 
-      setState(data.updatedState);
-      setUtterances(data.utterances);
-      setPathOptions(data.pathOptions);
-      setTeacherHint(data.teacherHint);
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
 
-      // Rastrear em quais turnos cada personagem participou
-      const currentTurn = getTreeNodes().length + 1;
-      const participatingCharacterIds = data.utterances.map((u) => u.characterId);
-      setCharacterTurns((prev) => {
-        const updated = { ...prev };
-        participatingCharacterIds.forEach((charId) => {
-          if (!updated[charId]) {
-            updated[charId] = [];
+        buffer += decoder.decode(value, { stream: true });
+
+        // Processar eventos SSE completos
+        const events = buffer.split("\n\n");
+        buffer = events.pop() || ""; // Manter último evento incompleto
+
+        for (const eventBlock of events) {
+          const lines = eventBlock.split("\n");
+          let eventType = "";
+          let eventData = "";
+
+          for (const line of lines) {
+            if (line.startsWith("event: ")) {
+              eventType = line.slice(7);
+            } else if (line.startsWith("data: ")) {
+              eventData = line.slice(6);
+            }
           }
-          if (!updated[charId].includes(currentTurn)) {
-            updated[charId] = [...updated[charId], currentTurn];
-          }
-        });
-        return updated;
-      });
 
-      // Acumular debug calls
-      if (data.debugCalls) {
-        setDebugCalls((prev) => [...prev, ...data.debugCalls!]);
+          if (!eventType || !eventData) continue;
+
+          try {
+            const data = JSON.parse(eventData);
+
+            switch (eventType) {
+              case "setup":
+              case "director":
+                currentState = data.updatedState;
+                currentPathOptions = data.pathOptions;
+                currentTeacherHint = data.teacherHint;
+                if (data.debugCalls) {
+                  collectedDebugCalls.push(...data.debugCalls);
+                }
+                // Atualizar estado imediatamente para mostrar personagens
+                setState(data.updatedState);
+                break;
+
+              case "utterance":
+                // Adicionar utterance progressivamente
+                collectedUtterances.push(data.utterance);
+                setUtterances([...collectedUtterances]);
+                if (data.debugCall) {
+                  collectedDebugCalls.push(data.debugCall);
+                }
+                break;
+
+              case "done":
+                // Finalizar - adicionar nó à árvore
+                if (currentState) {
+                  addNode({
+                    debateNode: currentState.currentNode,
+                    utterances: collectedUtterances,
+                    userMessage,
+                    characters: currentState.characters,
+                    pathOptions: currentPathOptions,
+                  });
+
+                  setPathOptions(currentPathOptions);
+                  setTeacherHint(currentTeacherHint);
+
+                  // Rastrear participação dos personagens
+                  const currentTurn = getTreeNodes().length + 1;
+                  const participatingCharacterIds = collectedUtterances.map(
+                    (u) => u.characterId
+                  );
+                  setCharacterTurns((prev) => {
+                    const updated = { ...prev };
+                    participatingCharacterIds.forEach((charId) => {
+                      if (!updated[charId]) {
+                        updated[charId] = [];
+                      }
+                      if (!updated[charId].includes(currentTurn)) {
+                        updated[charId] = [...updated[charId], currentTurn];
+                      }
+                    });
+                    return updated;
+                  });
+
+                  // Acumular debug calls
+                  setDebugCalls((prev) => [...prev, ...collectedDebugCalls]);
+                }
+                break;
+
+              case "error":
+                throw new Error(data.message);
+            }
+          } catch (parseError) {
+            console.error("Erro ao parsear evento SSE:", parseError);
+          }
+        }
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erro desconhecido");
@@ -385,8 +458,8 @@ export default function Home() {
               />
             )}
 
-            {/* Loading */}
-            {isLoading && (
+            {/* Loading - só mostra se não tem utterances ainda */}
+            {isLoading && utterances.length === 0 && (
               <div className="text-center py-8">
                 <div className="inline-block animate-spin rounded-full h-8 w-8 border-4 border-blue-600 border-t-transparent"></div>
                 <p className="mt-2 text-gray-600">
@@ -402,8 +475,8 @@ export default function Home() {
               </div>
             )}
 
-            {/* Utterances */}
-            {!isLoading && utterances.length > 0 && (
+            {/* Utterances - mostra mesmo durante loading (streaming) */}
+            {utterances.length > 0 && (
               <div className="mb-6">
                 {utterances.map((utterance, idx) => {
                   const character = characters.find(
@@ -426,6 +499,13 @@ export default function Home() {
                     />
                   );
                 })}
+                {/* Indicador de mais personagens chegando */}
+                {isLoading && (
+                  <div className="flex items-center gap-2 text-gray-500 text-sm py-4">
+                    <div className="inline-block animate-spin rounded-full h-4 w-4 border-2 border-blue-600 border-t-transparent"></div>
+                    <span>Mais personagens respondendo...</span>
+                  </div>
+                )}
               </div>
             )}
 
