@@ -104,8 +104,31 @@ export async function POST(request: NextRequest) {
 
   // Criar stream de resposta
   const encoder = new TextEncoder();
+  let controllerClosed = false;
+
   const stream = new ReadableStream({
     async start(controller) {
+      const safeEnqueue = (data: Uint8Array) => {
+        if (!controllerClosed) {
+          try {
+            controller.enqueue(data);
+          } catch {
+            // Controller já fechado, ignorar
+          }
+        }
+      };
+
+      const safeClose = () => {
+        if (!controllerClosed) {
+          controllerClosed = true;
+          try {
+            controller.close();
+          } catch {
+            // Já fechado
+          }
+        }
+      };
+
       try {
         const debugCalls: LLMCall[] = [];
 
@@ -127,7 +150,7 @@ export async function POST(request: NextRequest) {
         // SETUP MODE (Turno 0): Criar 20 personagens
         // =====================================================================
         if (isFirstTurn(state)) {
-          controller.enqueue(
+          safeEnqueue(
             encoder.encode(formatSSE("status", { phase: "director-setup" }))
           );
 
@@ -151,7 +174,7 @@ export async function POST(request: NextRequest) {
             : null;
 
           // Enviar info do setup
-          controller.enqueue(
+          safeEnqueue(
             encoder.encode(
               formatSSE("setup", {
                 updatedState,
@@ -166,7 +189,7 @@ export async function POST(request: NextRequest) {
           // ===================================================================
           // NORMAL MODE (Turnos 1+): Sortear metade dos personagens
           // ===================================================================
-          controller.enqueue(
+          safeEnqueue(
             encoder.encode(formatSSE("status", { phase: "director" }))
           );
 
@@ -211,7 +234,7 @@ export async function POST(request: NextRequest) {
             : null;
 
           // Enviar info do director
-          controller.enqueue(
+          safeEnqueue(
             encoder.encode(
               formatSSE("director", {
                 updatedState,
@@ -227,7 +250,7 @@ export async function POST(request: NextRequest) {
         // =====================================================================
         // GERAR FALAS DOS PERSONAGENS COM STREAMING
         // =====================================================================
-        controller.enqueue(
+        safeEnqueue(
           encoder.encode(formatSSE("status", { phase: "characters" }))
         );
 
@@ -242,7 +265,7 @@ export async function POST(request: NextRequest) {
           },
           debugCall: LLMCall
         ) => {
-          controller.enqueue(
+          safeEnqueue(
             encoder.encode(
               formatSSE("utterance", {
                 utterance,
@@ -261,11 +284,11 @@ export async function POST(request: NextRequest) {
         );
 
         // Sinalizar fim
-        controller.enqueue(encoder.encode(formatSSE("done", {})));
-        controller.close();
+        safeEnqueue(encoder.encode(formatSSE("done", {})));
+        safeClose();
       } catch (error) {
         console.error("Erro no streaming:", error);
-        controller.enqueue(
+        safeEnqueue(
           encoder.encode(
             formatSSE("error", {
               message:
@@ -273,7 +296,7 @@ export async function POST(request: NextRequest) {
             })
           )
         );
-        controller.close();
+        safeClose();
       }
     },
   });

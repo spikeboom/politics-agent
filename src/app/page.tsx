@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import { flushSync } from "react-dom";
 import {
   SpeechBubble,
   PathOptions,
@@ -100,8 +101,13 @@ export default function Home() {
     return nodes;
   };
 
-  // Restaurar estado quando navegar para um nó
+  // Restaurar estado quando navegar para um nó (mas não durante loading)
+  const isLoadingRef = useRef(false);
+  isLoadingRef.current = isLoading;
+
   useEffect(() => {
+    if (isLoadingRef.current) return;
+
     const currentNode = getCurrentNode();
     if (currentNode) {
       setState({
@@ -115,9 +121,14 @@ export default function Home() {
   }, [tree.currentNodeId, getCurrentNode]);
 
   const processTurn = async (userMessage: string, chosenPath?: PathOption) => {
-    setIsLoading(true);
-    setError(null);
-    setUtterances([]); // Limpar utterances para mostrar progressivamente
+    // Forçar atualização imediata da UI antes do fetch
+    flushSync(() => {
+      setIsLoading(true);
+      setError(null);
+      setUtterances([]);
+      setPathOptions([]);
+      setTeacherHint(null);
+    });
 
     // Obter histórico recente para contexto
     const recentHistory = getRecentHistory(3);
@@ -255,9 +266,7 @@ export default function Home() {
   };
 
   const handlePathSelect = (option: PathOption) => {
-    // Marcar caminho escolhido no nó atual
     markChosenPath(option.label);
-    // Passar o caminho escolhido para o processTurn
     processTurn(`Quero ${option.label.toLowerCase()}`, option);
   };
 
@@ -310,9 +319,9 @@ export default function Home() {
   return (
     <div className="min-h-screen bg-gray-100">
       <div className="flex">
-        {/* Sidebar */}
+        {/* Sidebar - fixa */}
         {showSidebar && hasHistory && (
-          <aside className="w-80 min-h-screen bg-gray-50 border-r border-gray-200 hidden lg:block flex flex-col">
+          <aside className="w-80 h-screen bg-gray-50 border-r border-gray-200 hidden lg:flex flex-col sticky top-0">
             {/* Quick Actions */}
             <div className="p-2 border-b border-gray-200 bg-white">
               <div className="flex gap-1">
@@ -377,7 +386,7 @@ export default function Home() {
             </div>
 
             {/* Tab Content */}
-            <div className="p-4 space-y-4 overflow-y-auto" style={{ maxHeight: "calc(100vh - 41px)" }}>
+            <div className="p-4 space-y-4 overflow-y-auto flex-1">
               {sidebarTab === "debate" ? (
                 <>
                   <LearningPanel
