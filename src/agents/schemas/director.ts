@@ -42,18 +42,6 @@ export const DirectorOutputSchema = z.object({
       })
     )
     .describe("Lista de personagens e suas intenções"),
-  characterSwap: z
-    .object({
-      removeCharacterId: z.string().describe("ID do personagem que sai"),
-      newCharacter: z.object({
-        personalityId: z.string().describe("ID da personalidade do pool a usar"),
-        name: z.string().describe("Nome fictício brasileiro para o novo personagem"),
-        description: z.string().describe("Descrição curta do novo personagem (1-2 frases)"),
-        goals: z.array(z.string()).describe("3 objetivos específicos para este tema"),
-      }),
-    })
-    .nullable()
-    .describe("Troca de personagem: se definido, remove um e adiciona outro do pool. Use para trazer perspectivas novas."),
   pathOptions: z
     .array(
       z.object({
@@ -103,7 +91,7 @@ export const DirectorSetupOutputSchema = z.object({
       .nullable()
       .describe("Disputa central entre visões opostas"),
   }),
-  generatedCharacters: z
+  classicCharacters: z
     .array(
       z.object({
         spectrum: z
@@ -116,7 +104,7 @@ export const DirectorSetupOutputSchema = z.object({
             "centrista",
           ])
           .describe("Espectro político do personagem"),
-        name: z.string().describe("Nome fictício brasileiro ÚNICO (não repetir nomes entre personagens)"),
+        name: z.string().describe("Nome fictício brasileiro ÚNICO"),
         tone: z
           .enum(["moderado", "inflamado", "tecnico", "popular"])
           .describe("Tom de fala"),
@@ -128,31 +116,32 @@ export const DirectorSetupOutputSchema = z.object({
           .describe("3 objetivos específicos para este tema"),
       })
     )
-    .length(6)
-    .describe("EXATAMENTE 6 personagens gerados para o tema (cada um com nome ÚNICO e espectro diferente)"),
-  characterIntents: z
+    .length(10)
+    .describe("EXATAMENTE 10 personagens CLÁSSICOS com espectros políticos tradicionais"),
+  crazyCharacters: z
     .array(
       z.object({
-        characterIndex: z
-          .number()
-          .describe("Índice do personagem no array generatedCharacters"),
-        intent: z
-          .enum([
-            "apresentar_argumento",
-            "criticar",
-            "conciliar",
-            "contextualizar",
-            "perguntar",
-            "defender",
-          ])
-          .describe("Intenção do personagem"),
-        targetCharacterIndex: z
-          .number()
-          .nullable()
-          .describe("Índice do personagem alvo (para críticas)"),
+        spectrum: z
+          .string()
+          .describe("Espectro político CRIATIVO e INUSITADO (ex: anarco-monarquista, eco-capitalista-radical, tecnocrata-místico)"),
+        name: z.string().describe("Nome fictício brasileiro ÚNICO"),
+        tone: z
+          .enum(["moderado", "inflamado", "tecnico", "popular"])
+          .describe("Tom de fala"),
+        description: z
+          .string()
+          .describe("Descrição curta explicando a combinação inusitada de ideias (1-2 frases)"),
+        goals: z
+          .array(z.string())
+          .describe("3 objetivos específicos que refletem sua visão única"),
       })
     )
-    .describe("Intenções iniciais dos personagens"),
+    .length(10)
+    .describe("EXATAMENTE 10 personagens MALUCOS com combinações criativas e inusitadas de ideologias"),
+  initialParticipantIndices: z
+    .array(z.number())
+    .length(10)
+    .describe("Índices dos 10 personagens que devem participar do PRIMEIRO turno (5 clássicos + 5 malucos recomendados)"),
   pathOptions: z
     .array(
       z.object({

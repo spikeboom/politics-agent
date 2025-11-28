@@ -6,18 +6,85 @@ import {
 } from "@/agents/director-llm";
 import { runCharactersForTurn } from "@/agents/character-llm";
 import { buildContext, buildCharacterContext } from "@/lib/context";
-import type { ConversationState, HistoryNode, PathOption, LLMCall, Character, CharacterSwap } from "@/domain/types";
-import type { PoliticalPersonality } from "@/domain/personalities";
+import type { ConversationState, HistoryNode, PathOption, LLMCall, Character, CharacterIntent } from "@/domain/types";
+
+// =============================================================================
+// HELPER: Sortear metade dos personagens aleatoriamente
+// =============================================================================
+
+function shuffleArray<T>(array: T[]): T[] {
+  const shuffled = [...array];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  return shuffled;
+}
+
+function selectRandomHalf(characters: Character[]): Character[] {
+  // Sortear metade dos personagens (10 de 20)
+  const count = Math.floor(characters.length / 2);
+  const shuffled = shuffleArray(characters);
+  return shuffled.slice(0, count);
+}
+
+// =============================================================================
+// HELPER: Gerar intents padrão para os personagens selecionados
+// =============================================================================
+
+function generateDefaultIntents(characters: Character[]): CharacterIntent[] {
+  const intents: CharacterIntent[] = [];
+
+  characters.forEach((char, index) => {
+    if (index === 0) {
+      // Primeiro personagem apresenta argumento
+      intents.push({
+        characterId: char.id,
+        intent: "apresentar_argumento",
+      });
+    } else if (index === 1) {
+      // Segundo personagem critica o primeiro
+      intents.push({
+        characterId: char.id,
+        intent: "criticar",
+        targetCharacterId: characters[0].id,
+      });
+    } else if (index % 3 === 0) {
+      // A cada 3, alguém tenta conciliar
+      intents.push({
+        characterId: char.id,
+        intent: "conciliar",
+      });
+    } else if (index % 3 === 1) {
+      // Contextualiza
+      intents.push({
+        characterId: char.id,
+        intent: "contextualizar",
+      });
+    } else {
+      // Defende sua posição
+      intents.push({
+        characterId: char.id,
+        intent: "defender",
+      });
+    }
+  });
+
+  return intents;
+}
+
+// =============================================================================
+// ROTA PRINCIPAL
+// =============================================================================
 
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { userMessage, state, recentHistory, chosenPath, personalityPool } = body as {
+    const { userMessage, state, recentHistory, chosenPath } = body as {
       userMessage: string;
       state: ConversationState;
-      recentHistory?: HistoryNode[]; // Últimos 3 turnos para contexto
-      chosenPath?: PathOption; // Caminho escolhido pelo usuário
-      personalityPool?: PoliticalPersonality[]; // Pool para rotação de personagens
+      recentHistory?: HistoryNode[];
+      chosenPath?: PathOption;
     };
 
     if (!userMessage || !state) {
@@ -38,24 +105,33 @@ export async function POST(request: NextRequest) {
     // Coletar debug calls
     const debugCalls: LLMCall[] = [];
 
-    // Detectar primeiro turno (setup mode)
+    // =========================================================================
+    // SETUP MODE (Turno 0): Criar 20 personagens
+    // =========================================================================
     if (isFirstTurn(state)) {
-      // SETUP MODE: gerar tema, personagens, tudo do zero
       const setupResult = await runDirectorSetup(userMessage);
       debugCalls.push(setupResult.debugCall);
 
-      // Criar estado atualizado com personagens gerados
+      // Pegar os personagens ativos do primeiro turno (sugeridos pelo LLM)
+      const activeCharacters = setupResult.allCharacters.filter(
+        (c) => setupResult.activeCharacterIds.includes(c.id)
+      );
+
+      // Gerar intents padrão para os personagens ativos
+      const characterIntents = generateDefaultIntents(activeCharacters);
+
+      // Criar estado com TODOS os 20 personagens
       const updatedState: ConversationState = {
         ...state,
         currentNode: setupResult.node,
-        characters: setupResult.characters,
+        characters: setupResult.allCharacters, // Todos os 20!
       };
 
-      // Gerar falas dos personagens
+      // Gerar falas apenas dos personagens ativos
       const charactersResult = await runCharactersForTurn(
         updatedState,
-        setupResult.characterIntents,
-        setupResult.characters // passar personagens gerados
+        characterIntents,
+        activeCharacters
       );
       debugCalls.push(...charactersResult.debugCalls);
 
@@ -63,7 +139,8 @@ export async function POST(request: NextRequest) {
         utterances: charactersResult.utterances,
         pathOptions: setupResult.pathOptions,
         updatedState,
-        generatedCharacters: setupResult.characters,
+        generatedCharacters: setupResult.allCharacters,
+        activeCharacterIds: setupResult.activeCharacterIds,
         teacherHint: setupResult.shouldInvokeTeacher
           ? setupResult.teacherHint
           : null,
@@ -71,92 +148,48 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // NORMAL MODE: usar personagens existentes
+    // =========================================================================
+    // NORMAL MODE (Turnos 1+): Sortear metade dos personagens
+    // =========================================================================
+
+    // 1. Sortear 10 personagens aleatoriamente entre os 20
+    const activeCharacters = selectRandomHalf(state.characters);
+    const activeCharacterIds = activeCharacters.map((c) => c.id);
+
+    // 2. Chamar o Director com os personagens sorteados
     const directorResult = await runDirectorWithLLM(
       { userMessage, state },
-      context, // Passar contexto para o Director
-      personalityPool // Passar pool para rotação
+      activeCharacters,
+      context
     );
     debugCalls.push(directorResult.debugCall);
 
-    // Processar troca de personagem se houver
-    let updatedCharacters = [...state.characters];
-    let swappedCharacter: Character | undefined;
-    let removedCharacterId: string | undefined;
+    // 3. Validar que os intents usam apenas personagens ativos
+    const validCharacterIds = new Set(activeCharacterIds);
+    const correctedIntents = directorResult.output.characterIntents
+      .filter((intent) => validCharacterIds.has(intent.characterId))
+      .slice(0, 4); // Máximo 4 personagens falando por turno
 
-    if (directorResult.output.characterSwap) {
-      const swap = directorResult.output.characterSwap;
-      const personality = personalityPool?.find(
-        (p) => p.id === swap.newCharacter.personalityId
-      );
+    // Se nenhum intent válido, gerar padrão
+    const finalIntents = correctedIntents.length > 0
+      ? correctedIntents
+      : generateDefaultIntents(activeCharacters.slice(0, 3));
 
-      if (personality) {
-        // Criar novo personagem baseado na personalidade
-        const newChar: Character = {
-          id: `char-swap-${Date.now()}`,
-          name: swap.newCharacter.name,
-          spectrum: personality.id as Character["spectrum"],
-          tone: personality.defaultTone,
-          description: swap.newCharacter.description,
-          goals: swap.newCharacter.goals,
-        };
-
-        // Guardar ID removido para atualizar intents
-        removedCharacterId = swap.removeCharacterId;
-
-        // Remover personagem antigo e adicionar novo
-        updatedCharacters = updatedCharacters.filter(
-          (c) => c.id !== swap.removeCharacterId
-        );
-        updatedCharacters.push(newChar);
-        swappedCharacter = newChar;
-      }
-    }
-
-    // Corrigir characterIntents: substituir IDs inválidos
-    const validCharacterIds = new Set(updatedCharacters.map((c) => c.id));
-    let correctedIntents = directorResult.output.characterIntents.map((intent) => {
-      let characterId = intent.characterId;
-
-      // Se o ID não existe nos personagens atuais
-      if (!validCharacterIds.has(characterId)) {
-        // Se era o personagem removido, usar o novo
-        if (removedCharacterId && swappedCharacter) {
-          characterId = swappedCharacter.id;
-        } else {
-          // Tentar encontrar por nome parcial ou usar primeiro disponível
-          const match = updatedCharacters.find(
-            (c) => intent.characterId.includes(c.spectrum) || c.id.includes(intent.characterId.split("-").pop() || "")
-          );
-          characterId = match?.id || updatedCharacters[0]?.id || characterId;
-        }
-      }
-
-      return { ...intent, characterId };
-    });
-
-    // Remover intents duplicados e com IDs ainda inválidos
-    const seenIds = new Set<string>();
-    correctedIntents = correctedIntents.filter((intent) => {
-      // Filtrar IDs que ainda não existem
-      if (!validCharacterIds.has(intent.characterId)) return false;
-      // Filtrar duplicados
-      if (seenIds.has(intent.characterId)) return false;
-      seenIds.add(intent.characterId);
-      return true;
-    });
-
+    // 4. Atualizar estado (personagens continuam os mesmos 20)
     const updatedState: ConversationState = {
       ...state,
-      currentNode: directorResult.output.updatedNode,
-      characters: updatedCharacters,
+      currentNode: {
+        ...directorResult.output.updatedNode,
+        activeCharacterIds, // Atualizar quem está ativo
+      },
     };
 
+    // 5. Gerar falas dos personagens ativos
     const charactersResult = await runCharactersForTurn(
       updatedState,
-      correctedIntents, // Usar intents corrigidos
-      updatedCharacters, // Usar personagens atualizados
-      characterContext // Passar contexto para os personagens
+      finalIntents,
+      activeCharacters,
+      characterContext
     );
     debugCalls.push(...charactersResult.debugCalls);
 
@@ -164,7 +197,7 @@ export async function POST(request: NextRequest) {
       utterances: charactersResult.utterances,
       pathOptions: directorResult.output.pathOptions,
       updatedState,
-      swappedCharacter, // Informar frontend sobre troca
+      activeCharacterIds, // Informar frontend quais estão ativos
       teacherHint: directorResult.output.shouldInvokeTeacher
         ? directorResult.output.teacherHint
         : null,

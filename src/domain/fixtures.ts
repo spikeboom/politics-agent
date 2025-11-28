@@ -52,6 +52,7 @@ export const characters: Character[] = [
       "Argumentar por menor intervenção estatal",
       "Apresentar dados de mercado",
     ],
+    isClassic: true,
   },
   {
     id: "socialdemocrata",
@@ -65,6 +66,7 @@ export const characters: Character[] = [
       "Equilibrar mercado com proteção social",
       "Trazer exemplos de políticas bem-sucedidas",
     ],
+    isClassic: true,
   },
   {
     id: "conservador",
@@ -77,6 +79,7 @@ export const characters: Character[] = [
       "Defender gradualismo nas mudanças",
       "Conectar política com valores culturais",
     ],
+    isClassic: true,
   },
   {
     id: "progressista",
@@ -89,6 +92,7 @@ export const characters: Character[] = [
       "Defender grupos marginalizados",
       "Propor mudanças estruturais",
     ],
+    isClassic: true,
   },
   {
     id: "libertario",
@@ -101,6 +105,7 @@ export const characters: Character[] = [
       "Defender liberdades individuais",
       "Criticar regulamentações",
     ],
+    isClassic: true,
   },
 ];
 

@@ -5,7 +5,6 @@ import {
   DirectorSetupOutputSchema,
 } from "./schemas/director";
 import { characters as legacyCharacters } from "../domain/fixtures";
-import type { PoliticalPersonality } from "../domain/personalities";
 import type {
   DirectorInput,
   DirectorOutput,
@@ -15,11 +14,10 @@ import type {
   PathOption,
   DebateNode,
   LLMCall,
-  CharacterSwap,
 } from "../domain/types";
 
 // =============================================================================
-// SETUP MODE (Turno 0 - gera tudo do zero)
+// SETUP MODE (Turno 0 - gera 20 personagens para a sessão)
 // =============================================================================
 
 const SETUP_SYSTEM_PROMPT = `Você é o DIRETOR DE DEBATE de um jogo educativo sobre política brasileira.
@@ -28,28 +26,46 @@ O usuário está INICIANDO uma nova sessão. Sua tarefa é:
 
 1. EXTRAIR o tema político da mensagem do usuário
 2. DEFINIR um foco específico para começar o debate
-3. CRIAR 2-4 personagens relevantes para este tema
-4. DEFINIR as intenções iniciais de cada personagem
+3. CRIAR 20 personagens para a sessão (10 clássicos + 10 malucos)
+4. SUGERIR quais 10 devem participar do primeiro turno
 5. SUGERIR 3-5 caminhos para o usuário explorar
 
-## Regras para Personagens
-- EXATAMENTE 6 personagens
-- Espectros políticos DIVERSOS (não repetir o mesmo)
-- Pelo menos 1 com tom "tecnico" e 1 com tom "popular"
-- Nomes fictícios brasileiros ÚNICOS (cada personagem DEVE ter um nome diferente)
+## Regras para Personagens CLÁSSICOS (10)
+- Espectros políticos tradicionais: liberal, socialdemocrata, conservador, libertario, progressista, centrista
+- Pode repetir espectros, mas com personalidades DIFERENTES
+- Variar tons entre: moderado, inflamado, tecnico, popular
+- Nomes fictícios brasileiros ÚNICOS (NUNCA repetir nomes)
 - Descrição relacionada ao tema (1-2 frases)
-- 3 goals específicos para este tema (não genéricos)
+- 3 goals específicos para este tema
+
+## Regras para Personagens MALUCOS (10)
+- Espectros políticos CRIATIVOS e INUSITADOS
+- Combinações inesperadas de ideologias (ex: anarco-monarquista, eco-capitalista-radical, tecnocrata-místico)
+- Contradições internas interessantes e divertidas
+- Posições políticas coerentes (mesmo que incomuns)
+- Relevantes para o contexto político brasileiro
+- Nomes fictícios brasileiros ÚNICOS
+- Descrição explicando a combinação inusitada (1-2 frases)
+- 3 goals específicos que refletem sua visão única
+
+## Exemplos de Espectros Malucos (crie NOVOS, não use esses):
+- "anarco-monarquista" (quer abolir estado mas ter rei simbólico)
+- "eco-capitalista-radical" (mercado livre + multa pesada pra poluidor)
+- "tecnocrata-mistico" (decisões baseadas em dados + astrologia)
+- "conservador-psicodelico" (tradição + expansão de consciência)
+- "socialista-de-mercado" (propriedade coletiva + competição livre)
 
 ## Regras Gerais
 - Seja neutro e educativo - represente múltiplos pontos de vista
 - A disputa central deve mostrar tensão real entre visões opostas
 - Caminhos devem ser variados (aprofundar, explicar, mudar perspectiva)
-- Comece sempre no nível "basico" e modo "confronto"`;
+- Comece sempre no nível "basico" e modo "confronto"
+- TODOS os 20 nomes devem ser ÚNICOS`;
 
 interface SetupResult {
   node: DebateNode;
-  characters: Character[];
-  characterIntents: CharacterIntent[];
+  allCharacters: Character[]; // Todos os 20 personagens da sessão
+  activeCharacterIds: string[]; // IDs dos 10 que participam do primeiro turno
   pathOptions: PathOption[];
   shouldInvokeTeacher: boolean;
   teacherHint?: string;
@@ -63,7 +79,8 @@ export async function runDirectorSetup(
 
 "${userMessage}"
 
-Crie o debate inicial.`;
+Crie o debate inicial com 20 personagens (10 clássicos + 10 malucos).
+Sugira quais 10 devem participar do primeiro turno.`;
 
   const startTime = Date.now();
 
@@ -77,7 +94,7 @@ Crie o debate inicial.`;
       DirectorSetupOutputSchema,
       "director_setup"
     ),
-    temperature: 0.7,
+    temperature: 0.8, // Mais criatividade para personagens malucos
   });
 
   const durationMs = Date.now() - startTime;
@@ -102,36 +119,48 @@ Crie o debate inicial.`;
     durationMs,
   };
 
-  // Gerar IDs para personagens
-  const characters: Character[] = parsed.generatedCharacters.map((c, i) => ({
-    id: `char-${timestamp}-${i}`,
+  // Gerar IDs para personagens CLÁSSICOS (índices 0-9)
+  const classicCharacters: Character[] = parsed.classicCharacters.map((c, i) => ({
+    id: `char-classic-${timestamp}-${i}`,
     name: c.name,
     spectrum: c.spectrum,
     tone: c.tone,
     description: c.description,
     goals: c.goals,
+    isClassic: true,
   }));
 
-  // Mapear intents para IDs reais
-  const characterIntents: CharacterIntent[] = parsed.characterIntents.map(
-    (ci) => ({
-      characterId: characters[ci.characterIndex]?.id || characters[0].id,
-      intent: ci.intent,
-      targetCharacterId:
-        ci.targetCharacterIndex !== null
-          ? characters[ci.targetCharacterIndex]?.id
-          : undefined,
-    })
-  );
+  // Gerar IDs para personagens MALUCOS (índices 10-19)
+  const crazyCharacters: Character[] = parsed.crazyCharacters.map((c, i) => ({
+    id: `char-crazy-${timestamp}-${i}`,
+    name: c.name,
+    spectrum: c.spectrum, // Espectro criativo como string livre
+    tone: c.tone,
+    description: c.description,
+    goals: c.goals,
+    isClassic: false,
+  }));
 
-  // Gerar node com IDs
+  // Combinar todos os 20 personagens
+  const allCharacters = [...classicCharacters, ...crazyCharacters];
+
+  // Mapear índices do LLM para IDs reais dos participantes do primeiro turno
+  const activeCharacterIds = parsed.initialParticipantIndices.map((idx) => {
+    if (idx < 10) {
+      return classicCharacters[idx]?.id || classicCharacters[0].id;
+    } else {
+      return crazyCharacters[idx - 10]?.id || crazyCharacters[0].id;
+    }
+  });
+
+  // Gerar node com IDs dos participantes do primeiro turno
   const node: DebateNode = {
     id: `node-${timestamp}`,
     topic: parsed.generatedNode.topic,
     focus: parsed.generatedNode.focus,
     depthLevel: parsed.generatedNode.depthLevel,
     sceneMode: parsed.generatedNode.sceneMode,
-    activeCharacterIds: characters.map((c) => c.id),
+    activeCharacterIds,
     pedagogicObjective: parsed.generatedNode.pedagogicObjective,
     centralDispute: parsed.generatedNode.centralDispute ?? undefined,
   };
@@ -147,8 +176,8 @@ Crie o debate inicial.`;
 
   return {
     node,
-    characters,
-    characterIntents,
+    allCharacters,
+    activeCharacterIds,
     pathOptions,
     shouldInvokeTeacher: parsed.shouldInvokeTeacher,
     teacherHint: parsed.teacherHint ?? undefined,
@@ -157,84 +186,44 @@ Crie o debate inicial.`;
 }
 
 // =============================================================================
-// NORMAL MODE (Turnos 1+ - usa personagens existentes)
+// NORMAL MODE (Turnos 1+ - usa personagens existentes, sorteio feito no código)
 // =============================================================================
 
 function buildNormalSystemPrompt(
-  characters: Character[],
-  personalityPool?: PoliticalPersonality[]
+  activeCharacters: Character[] // Só os personagens sorteados para este turno
 ): string {
-  let prompt = `Você é o DIRETOR DE DEBATE de um jogo educativo sobre política brasileira.
+  return `Você é o DIRETOR DE DEBATE de um jogo educativo sobre política brasileira.
 
 ## Seu Trabalho
 Dado o estado atual da conversa e a mensagem do usuário, você deve decidir:
 1. Qual o novo estado do debate (tema, foco, nível de profundidade)
-2. Quais personagens devem falar e com qual intenção
-3. Se deve TROCAR algum personagem por outro do pool (para trazer perspectivas novas)
-4. Quais caminhos oferecer ao usuário para continuar
+2. Quais dos personagens ATIVOS devem falar e com qual intenção
+3. Quais caminhos oferecer ao usuário para continuar
 
-## Personagens Atualmente no Debate
+## Personagens ATIVOS neste turno (já sorteados pelo sistema)
 ${JSON.stringify(
-  characters.map((c) => ({
+  activeCharacters.map((c) => ({
     id: c.id,
     name: c.name,
     spectrum: c.spectrum,
     tone: c.tone,
     description: c.description,
+    isClassic: c.isClassic,
   })),
   null,
   2
-)}`;
-
-  // Adicionar pool de personalidades disponíveis para troca
-  if (personalityPool && personalityPool.length > 0) {
-    // Filtrar personalidades que não estão no debate atual
-    const currentSpectrums = characters.map((c) => c.spectrum);
-    const availableForSwap = personalityPool.filter(
-      (p) => !currentSpectrums.includes(p.id as any)
-    );
-
-    if (availableForSwap.length > 0) {
-      prompt += `
-
-## Pool de Personalidades Disponíveis para Troca
-OBRIGATÓRIO: Você DEVE usar characterSwap para trocar UM personagem A CADA TURNO!
-Isso mantém o debate dinâmico e traz perspectivas novas constantemente.
-Escolha o personagem que menos contribuiu ou que já falou bastante para sair.
-
-${JSON.stringify(
-  availableForSwap.map((p) => ({
-    id: p.id,
-    label: p.label,
-    description: p.description,
-    coreBelief: p.coreBelief,
-    defaultTone: p.defaultTone,
-  })),
-  null,
-  2
-)}`;
-    }
-  }
-
-  prompt += `
+)}
 
 ## Regras Importantes
-- Sempre selecione 2-3 personagens de espectros políticos DIFERENTES
-- SEMPRE faça uma troca de personagem (characterSwap) a cada turno - OBRIGATÓRIO!
+- Use APENAS os personagens listados acima (já foram sorteados)
+- Selecione 2-4 deles para falar, de espectros políticos DIFERENTES
 - Gere 3-5 caminhos variados (aprofundar, explicar, mudar perspectiva, etc)
 - Se o usuário demonstrar dúvida ou pedir explicação, ative shouldInvokeTeacher
 - Seja neutro e educativo - NUNCA seja tendencioso para nenhum lado
 - Use IDs válidos dos personagens listados acima
 - O foco deve ser específico e relacionado ao tema
 - A disputa central deve mostrar os dois lados do debate
-
-## Sobre Troca de Personagens (characterSwap) - OBRIGATÓRIO!
-- SEMPRE defina characterSwap a cada turno (NUNCA deixe null)
-- O personagem indicado SAI e entra um NOVO baseado na personalidade do pool
-- O novo personagem deve ter nome brasileiro ÚNICO e goals relevantes ao tema atual
-- Use o ID de um personagem EXISTENTE em removeCharacterId`;
-
-  return prompt;
+- Aproveite a diversidade entre personagens clássicos e malucos para enriquecer o debate`;
 }
 
 interface DirectorResult {
@@ -244,16 +233,12 @@ interface DirectorResult {
 
 export async function runDirectorWithLLM(
   input: DirectorInput,
-  context?: string, // Contexto dos turnos anteriores
-  personalityPool?: PoliticalPersonality[] // Pool de personalidades para rotação
+  activeCharacters: Character[], // Personagens sorteados para este turno
+  context?: string // Contexto dos turnos anteriores
 ): Promise<DirectorResult> {
   const { userMessage, state } = input;
 
-  // Usar personagens do state ou fallback para legado
-  const availableCharacters =
-    state.characters.length > 0 ? state.characters : legacyCharacters;
-
-  const systemPrompt = buildNormalSystemPrompt(availableCharacters, personalityPool);
+  const systemPrompt = buildNormalSystemPrompt(activeCharacters);
   let userPrompt = "";
 
   // Adicionar contexto se disponível
@@ -264,14 +249,13 @@ export async function runDirectorWithLLM(
   userPrompt += `## Estado Atual do Debate
 ${JSON.stringify(state.currentNode, null, 2)}
 
-## Personagens ativos
-${availableCharacters.map((c) => c.name).join(", ")}
+## Personagens ativos neste turno
+${activeCharacters.map((c) => `- ${c.name} (${c.spectrum})`).join("\n")}
 
 ## Mensagem do Usuário
 "${userMessage}"
 
-Decida o próximo passo do debate. Leve em conta o contexto anterior para manter continuidade.
-${personalityPool && personalityPool.length > 0 ? "Considere se é hora de trocar algum personagem por outro do pool para trazer novas perspectivas." : ""}`;
+Decida o próximo passo do debate. Leve em conta o contexto anterior para manter continuidade.`;
 
   const startTime = Date.now();
 
@@ -331,17 +315,6 @@ ${personalityPool && personalityPool.length > 0 ? "Considere se é hora de troca
         type: p.type,
         targetNodeHint: `node-${p.type}-${timestamp}`,
       })),
-      characterSwap: parsed.characterSwap
-        ? {
-            removeCharacterId: parsed.characterSwap.removeCharacterId,
-            newCharacter: {
-              personalityId: parsed.characterSwap.newCharacter.personalityId,
-              name: parsed.characterSwap.newCharacter.name,
-              description: parsed.characterSwap.newCharacter.description,
-              goals: parsed.characterSwap.newCharacter.goals,
-            },
-          }
-        : undefined,
       shouldInvokeTeacher: parsed.shouldInvokeTeacher,
       teacherHint: parsed.teacherHint ?? undefined,
     },

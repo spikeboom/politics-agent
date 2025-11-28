@@ -39,10 +39,11 @@ export type SceneMode =
 export interface Character {
   id: string;
   name: string;
-  spectrum: PoliticalSpectrum;
+  spectrum: string; // Pode ser clássico (PoliticalSpectrum) ou maluco (string livre)
   tone: Tone;
   description: string;
   goals: string[];
+  isClassic: boolean; // true = espectro clássico, false = espectro maluco/criativo
 }
 
 export interface CharacterIntent {
@@ -125,20 +126,9 @@ export interface DirectorInput {
   state: ConversationState;
 }
 
-export interface CharacterSwap {
-  removeCharacterId: string;
-  newCharacter: {
-    personalityId: string;
-    name: string;
-    description: string;
-    goals: string[];
-  };
-}
-
 export interface DirectorOutput {
   updatedNode: DebateNode;
   characterIntents: CharacterIntent[];
-  characterSwap?: CharacterSwap;
   pathOptions: PathOption[];
   shouldInvokeTeacher: boolean;
   teacherHint?: string;
