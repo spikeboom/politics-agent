@@ -215,8 +215,8 @@ ${JSON.stringify(
 )}
 
 ## Regras Importantes
-- Use APENAS os personagens listados acima (já foram sorteados)
-- Selecione 2-4 deles para falar, de espectros políticos DIFERENTES
+- TODOS os personagens listados acima devem falar (foram sorteados para este turno)
+- Defina characterIntents para TODOS eles
 - Gere 3-5 caminhos variados (aprofundar, explicar, mudar perspectiva, etc)
 - Se o usuário demonstrar dúvida ou pedir explicação, ative shouldInvokeTeacher
 - Seja neutro e educativo - NUNCA seja tendencioso para nenhum lado

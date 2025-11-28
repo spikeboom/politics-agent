@@ -167,13 +167,16 @@ export async function POST(request: NextRequest) {
     // 3. Validar que os intents usam apenas personagens ativos
     const validCharacterIds = new Set(activeCharacterIds);
     const correctedIntents = directorResult.output.characterIntents
-      .filter((intent) => validCharacterIds.has(intent.characterId))
-      .slice(0, 4); // Máximo 4 personagens falando por turno
+      .filter((intent) => validCharacterIds.has(intent.characterId));
 
-    // Se nenhum intent válido, gerar padrão
-    const finalIntents = correctedIntents.length > 0
-      ? correctedIntents
-      : generateDefaultIntents(activeCharacters.slice(0, 3));
+    // Se faltou algum personagem nos intents, gerar intent padrão para ele
+    const intentCharacterIds = new Set(correctedIntents.map((i) => i.characterId));
+    const missingCharacters = activeCharacters.filter(
+      (c) => !intentCharacterIds.has(c.id)
+    );
+    const missingIntents = generateDefaultIntents(missingCharacters);
+
+    const finalIntents = [...correctedIntents, ...missingIntents];
 
     // 4. Atualizar estado (personagens continuam os mesmos 20)
     const updatedState: ConversationState = {
