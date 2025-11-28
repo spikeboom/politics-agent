@@ -33,7 +33,7 @@ O usuário está INICIANDO uma nova sessão. Sua tarefa é:
 5. SUGERIR 3-5 caminhos para o usuário explorar
 
 ## Regras para Personagens
-- Mínimo 2, máximo 4 personagens
+- EXATAMENTE 6 personagens
 - Espectros políticos DIVERSOS (não repetir o mesmo)
 - Pelo menos 1 com tom "tecnico" e 1 com tom "popular"
 - Nomes fictícios brasileiros ÚNICOS (cada personagem DEVE ter um nome diferente)
@@ -198,10 +198,9 @@ ${JSON.stringify(
       prompt += `
 
 ## Pool de Personalidades Disponíveis para Troca
-Use characterSwap para substituir um personagem atual por uma dessas personalidades quando:
-- O debate precisa de uma perspectiva diferente
-- Um personagem já falou muito (3+ turnos seguidos)
-- O tema mudou e outra visão seria mais relevante
+OBRIGATÓRIO: Você DEVE usar characterSwap para trocar UM personagem A CADA TURNO!
+Isso mantém o debate dinâmico e traz perspectivas novas constantemente.
+Escolha o personagem que menos contribuiu ou que já falou bastante para sair.
 
 ${JSON.stringify(
   availableForSwap.map((p) => ({
@@ -221,7 +220,7 @@ ${JSON.stringify(
 
 ## Regras Importantes
 - Sempre selecione 2-3 personagens de espectros políticos DIFERENTES
-- CONSIDERE trocar personagens a cada 2-3 turnos para manter o debate dinâmico
+- SEMPRE faça uma troca de personagem (characterSwap) a cada turno - OBRIGATÓRIO!
 - Gere 3-5 caminhos variados (aprofundar, explicar, mudar perspectiva, etc)
 - Se o usuário demonstrar dúvida ou pedir explicação, ative shouldInvokeTeacher
 - Seja neutro e educativo - NUNCA seja tendencioso para nenhum lado
@@ -229,10 +228,11 @@ ${JSON.stringify(
 - O foco deve ser específico e relacionado ao tema
 - A disputa central deve mostrar os dois lados do debate
 
-## Sobre Troca de Personagens (characterSwap)
-- Se definir characterSwap, o personagem indicado SAI e entra um NOVO baseado na personalidade do pool
+## Sobre Troca de Personagens (characterSwap) - OBRIGATÓRIO!
+- SEMPRE defina characterSwap a cada turno (NUNCA deixe null)
+- O personagem indicado SAI e entra um NOVO baseado na personalidade do pool
 - O novo personagem deve ter nome brasileiro ÚNICO e goals relevantes ao tema atual
-- Use characterSwap = null se não quiser trocar ninguém neste turno`;
+- Use o ID de um personagem EXISTENTE em removeCharacterId`;
 
   return prompt;
 }

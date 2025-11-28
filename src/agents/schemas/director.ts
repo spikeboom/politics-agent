@@ -128,9 +128,8 @@ export const DirectorSetupOutputSchema = z.object({
           .describe("3 objetivos específicos para este tema"),
       })
     )
-    .min(2)
-    .max(4)
-    .describe("Personagens gerados para o tema (2-4, cada um com nome ÚNICO e espectro diferente)"),
+    .length(6)
+    .describe("EXATAMENTE 6 personagens gerados para o tema (cada um com nome ÚNICO e espectro diferente)"),
   characterIntents: z
     .array(
       z.object({

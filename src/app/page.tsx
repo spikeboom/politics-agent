@@ -144,13 +144,13 @@ export default function Home() {
       setPathOptions(data.pathOptions);
       setTeacherHint(data.teacherHint);
 
-      // Notificar troca de personagem
+      // Notificar troca de personagem (mantém visível até próximo turno)
       if (data.swappedCharacter) {
         setSwapNotification(
           `Novo personagem: ${data.swappedCharacter.name} (${data.swappedCharacter.spectrum})`
         );
-        // Limpar notificação após 5 segundos
-        setTimeout(() => setSwapNotification(null), 5000);
+      } else {
+        setSwapNotification(null);
       }
 
       // Acumular debug calls
@@ -381,7 +381,7 @@ export default function Home() {
 
             {/* Swap Notification */}
             {swapNotification && (
-              <div className="bg-indigo-50 border border-indigo-200 p-3 rounded-lg mb-4 animate-pulse">
+              <div className="bg-indigo-50 border border-indigo-200 p-3 rounded-lg mb-4">
                 <p className="text-indigo-800 text-sm">
                   <span className="font-semibold">Rotacao:</span> {swapNotification}
                 </p>
