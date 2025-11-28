@@ -17,10 +17,44 @@ import type {
 } from "../domain/types";
 
 // =============================================================================
+// PROMPTS COMPARTILHADOS
+// =============================================================================
+
+const DIRECTOR_ROLE = `Você é o DIRETOR DE DEBATE de um jogo educativo sobre política brasileira.`;
+
+const PATH_OPTIONS_RULES = `## Regras para CAMINHOS (6-10 opções)
+Os caminhos devem ser PERGUNTAS ou AÇÕES CONCRETAS baseadas no debate, NÃO categorias abstratas.
+
+Tipos de caminhos (misture todos):
+
+1. PERGUNTAS CONCRETAS que surgiram do tema:
+   - "E se privatizar a saúde? Quais seriam os efeitos?"
+   - "Como funciona o modelo nórdico na prática?"
+   - "O que acontece se o Estado não intervir na economia?"
+
+2. SEGUIR UMA FALA de personagem (use o nome real do personagem):
+   - "[Nome] disse que impostos são roubo - discutir isso"
+   - "[Nome] defendeu regulação estatal - ouvir contra-argumentos"
+   - "Aprofundar a ideia de [Nome] sobre X"
+
+3. TENSÕES NÃO RESOLVIDAS entre visões:
+   - "Estado mínimo vs Estado social - quem tem razão?"
+   - "Liberdade individual vs Bem coletivo - como equilibrar?"
+   - "Mercado livre vs Regulação - qual funciona melhor?"
+
+4. AÇÕES NATURAIS do usuário:
+   - "Me dá um exemplo prático disso"
+   - "Simplifica essa discussão pra mim"
+   - "Quero ouvir uma visão mais radical"
+   - "Alguém pode defender o outro lado?"
+
+IMPORTANTE: Cada label deve ser uma frase completa e específica ao contexto do debate, não um tipo genérico como "aprofundar" ou "mudar perspectiva".`;
+
+// =============================================================================
 // SETUP MODE (Turno 0 - gera 20 personagens para a sessão)
 // =============================================================================
 
-const SETUP_SYSTEM_PROMPT = `Você é o DIRETOR DE DEBATE de um jogo educativo sobre política brasileira.
+const SETUP_SYSTEM_PROMPT = `${DIRECTOR_ROLE}
 
 O usuário está INICIANDO uma nova sessão. Sua tarefa é:
 
@@ -58,9 +92,10 @@ O usuário está INICIANDO uma nova sessão. Sua tarefa é:
 ## Regras Gerais
 - Seja neutro e educativo - represente múltiplos pontos de vista
 - A disputa central deve mostrar tensão real entre visões opostas
-- Caminhos devem ser variados (aprofundar, explicar, mudar perspectiva)
 - Comece sempre no nível "basico" e modo "confronto"
-- TODOS os 20 nomes devem ser ÚNICOS`;
+- TODOS os 20 nomes devem ser ÚNICOS
+
+${PATH_OPTIONS_RULES}`;
 
 interface SetupResult {
   node: DebateNode;
@@ -192,7 +227,7 @@ Sugira quais 10 devem participar do primeiro turno.`;
 function buildNormalSystemPrompt(
   activeCharacters: Character[] // Só os personagens sorteados para este turno
 ): string {
-  return `Você é o DIRETOR DE DEBATE de um jogo educativo sobre política brasileira.
+  return `${DIRECTOR_ROLE}
 
 ## Seu Trabalho
 Dado o estado atual da conversa e a mensagem do usuário, você deve decidir:
@@ -217,13 +252,14 @@ ${JSON.stringify(
 ## Regras Importantes
 - TODOS os personagens listados acima devem falar (foram sorteados para este turno)
 - Defina characterIntents para TODOS eles
-- Gere 3-5 caminhos variados (aprofundar, explicar, mudar perspectiva, etc)
 - Se o usuário demonstrar dúvida ou pedir explicação, ative shouldInvokeTeacher
 - Seja neutro e educativo - NUNCA seja tendencioso para nenhum lado
 - Use IDs válidos dos personagens listados acima
 - O foco deve ser específico e relacionado ao tema
 - A disputa central deve mostrar os dois lados do debate
-- Aproveite a diversidade entre personagens clássicos e malucos para enriquecer o debate`;
+- Aproveite a diversidade entre personagens clássicos e malucos para enriquecer o debate
+
+${PATH_OPTIONS_RULES}`;
 }
 
 interface DirectorResult {

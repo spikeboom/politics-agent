@@ -182,6 +182,14 @@ export function useHistoryTree() {
     return current ? current.children.length > 0 : false;
   }, [tree]);
 
+  // Obter caminho escolhido pelo usuário para chegar ao nó atual (do nó pai)
+  const getParentChosenPath = useCallback((): string | undefined => {
+    const current = getCurrentNode();
+    if (!current?.parentId) return undefined;
+    const parent = tree.nodes[current.parentId];
+    return parent?.chosenPath;
+  }, [tree, getCurrentNode]);
+
   return {
     tree,
     isLoaded,
@@ -191,6 +199,7 @@ export function useHistoryTree() {
     getPathToRoot,
     getTreeNodes,
     markChosenPath,
+    getParentChosenPath,
     reset,
     isAtOldNode,
     hasHistory: Object.keys(tree.nodes).length > 0,

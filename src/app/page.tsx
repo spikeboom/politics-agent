@@ -14,6 +14,7 @@ import {
   PersonalityPoolModal,
   StatsModal,
   ExportModal,
+  ChosenPathBanner,
 } from "./components";
 import { useHistoryTree } from "@/hooks/useHistoryTree";
 import { usePersonalityPool } from "@/hooks/usePersonalityPool";
@@ -65,6 +66,7 @@ export default function Home() {
     getPathToRoot,
     getTreeNodes,
     markChosenPath,
+    getParentChosenPath,
     reset: resetHistory,
     isAtOldNode,
     hasHistory,
@@ -483,6 +485,9 @@ export default function Home() {
                 {error}
               </div>
             )}
+
+            {/* Banner do caminho escolhido */}
+            <ChosenPathBanner chosenPath={getParentChosenPath()} />
 
             {/* Utterances - mostra mesmo durante loading (streaming) */}
             {utterances.length > 0 && (

@@ -10,3 +10,4 @@ export { DirectorModal } from "./DirectorModal";
 export { PersonalityPoolModal } from "./PersonalityPoolModal";
 export { StatsModal } from "./StatsModal";
 export { ExportModal } from "./ExportModal";
+export { ChosenPathBanner } from "./ChosenPathBanner";

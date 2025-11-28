@@ -46,8 +46,8 @@ export const DirectorOutputSchema = z.object({
     .array(
       z.object({
         id: z.string().describe("ID único do caminho"),
-        label: z.string().describe("Texto curto do botão/opção"),
-        description: z.string().describe("Descrição do que acontece ao escolher"),
+        label: z.string().describe("Pergunta ou ação CONCRETA e ESPECÍFICA baseada no que foi discutido (ex: 'E se privatizar a saúde?', 'Como funciona nos EUA?', 'João disse X - por quê?')"),
+        description: z.string().describe("Breve contexto do que será explorado"),
         type: z
           .enum([
             "aprofundar",
@@ -60,7 +60,9 @@ export const DirectorOutputSchema = z.object({
           .describe("Tipo do caminho"),
       })
     )
-    .describe("Caminhos disponíveis para o usuário"),
+    .min(6)
+    .max(10)
+    .describe("6-10 caminhos CONCRETOS baseados nas tensões e perguntas que surgiram no debate"),
   shouldInvokeTeacher: z
     .boolean()
     .describe("Se deve ativar o agente pedagógico"),
@@ -145,8 +147,8 @@ export const DirectorSetupOutputSchema = z.object({
   pathOptions: z
     .array(
       z.object({
-        label: z.string().describe("Texto curto do botão"),
-        description: z.string().describe("Descrição do caminho"),
+        label: z.string().describe("Pergunta ou ação CONCRETA e ESPECÍFICA baseada no que foi discutido (ex: 'E se privatizar a saúde?', 'Como funciona nos EUA?', 'João disse X - por quê?')"),
+        description: z.string().describe("Breve contexto do que será explorado"),
         type: z
           .enum([
             "aprofundar",
@@ -159,9 +161,9 @@ export const DirectorSetupOutputSchema = z.object({
           .describe("Tipo do caminho"),
       })
     )
-    .min(3)
-    .max(5)
-    .describe("Caminhos iniciais (3-5)"),
+    .min(6)
+    .max(10)
+    .describe("6-10 caminhos CONCRETOS baseados nas tensões e perguntas que surgiram no debate"),
   shouldInvokeTeacher: z.boolean(),
   teacherHint: z.string().nullable(),
 });
