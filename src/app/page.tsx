@@ -9,6 +9,10 @@ import {
   FlowHistory,
   LearningPanel,
   DebugPanel,
+  DirectorModal,
+  PersonalityPoolModal,
+  StatsModal,
+  ExportModal,
 } from "./components";
 import { useHistoryTree } from "@/hooks/useHistoryTree";
 import { usePersonalityPool } from "@/hooks/usePersonalityPool";
@@ -43,7 +47,13 @@ export default function Home() {
   const [pendingPath, setPendingPath] = useState<PathOption | null>(null);
   const [debugCalls, setDebugCalls] = useState<LLMCall[]>([]);
   const [sidebarTab, setSidebarTab] = useState<"debate" | "debug">("debate");
-  const [swapNotification, setSwapNotification] = useState<string | null>(null);
+  const [characterTurns, setCharacterTurns] = useState<Record<string, number[]>>({}); // characterId -> turnNumbers[]
+
+  // Modal states
+  const [showDirectorModal, setShowDirectorModal] = useState(false);
+  const [showPoolModal, setShowPoolModal] = useState(false);
+  const [showStatsModal, setShowStatsModal] = useState(false);
+  const [showExportModal, setShowExportModal] = useState(false);
 
   const {
     tree,
@@ -144,14 +154,21 @@ export default function Home() {
       setPathOptions(data.pathOptions);
       setTeacherHint(data.teacherHint);
 
-      // Notificar troca de personagem (mantém visível até próximo turno)
-      if (data.swappedCharacter) {
-        setSwapNotification(
-          `Novo personagem: ${data.swappedCharacter.name} (${data.swappedCharacter.spectrum})`
-        );
-      } else {
-        setSwapNotification(null);
-      }
+      // Rastrear em quais turnos cada personagem participou
+      const currentTurn = getTreeNodes().length + 1;
+      const participatingCharacterIds = data.utterances.map((u) => u.characterId);
+      setCharacterTurns((prev) => {
+        const updated = { ...prev };
+        participatingCharacterIds.forEach((charId) => {
+          if (!updated[charId]) {
+            updated[charId] = [];
+          }
+          if (!updated[charId].includes(currentTurn)) {
+            updated[charId] = [...updated[charId], currentTurn];
+          }
+        });
+        return updated;
+      });
 
       // Acumular debug calls
       if (data.debugCalls) {
@@ -187,7 +204,7 @@ export default function Home() {
     setError(null);
     setDebugCalls([]);
     setSidebarTab("debate");
-    setSwapNotification(null);
+    setCharacterTurns({});
   };
 
   const characters = state.characters;
@@ -222,7 +239,41 @@ export default function Home() {
       <div className="flex">
         {/* Sidebar */}
         {showSidebar && hasHistory && (
-          <aside className="w-80 min-h-screen bg-gray-50 border-r border-gray-200 hidden lg:block">
+          <aside className="w-80 min-h-screen bg-gray-50 border-r border-gray-200 hidden lg:block flex flex-col">
+            {/* Quick Actions */}
+            <div className="p-2 border-b border-gray-200 bg-white">
+              <div className="flex gap-1">
+                <button
+                  onClick={() => setShowDirectorModal(true)}
+                  className="flex-1 px-2 py-1.5 text-xs bg-blue-50 hover:bg-blue-100 text-blue-700 rounded transition-colors"
+                  title="Ver prompts do Diretor"
+                >
+                  Diretor
+                </button>
+                <button
+                  onClick={() => setShowPoolModal(true)}
+                  className="flex-1 px-2 py-1.5 text-xs bg-purple-50 hover:bg-purple-100 text-purple-700 rounded transition-colors"
+                  title="Ver pool de personalidades"
+                >
+                  Pool
+                </button>
+                <button
+                  onClick={() => setShowStatsModal(true)}
+                  className="flex-1 px-2 py-1.5 text-xs bg-green-50 hover:bg-green-100 text-green-700 rounded transition-colors"
+                  title="Ver estatisticas"
+                >
+                  Stats
+                </button>
+                <button
+                  onClick={() => setShowExportModal(true)}
+                  className="flex-1 px-2 py-1.5 text-xs bg-orange-50 hover:bg-orange-100 text-orange-700 rounded transition-colors"
+                  title="Exportar dados"
+                >
+                  Export
+                </button>
+              </div>
+            </div>
+
             {/* Tabs */}
             <div className="flex border-b border-gray-200">
               <button
@@ -359,11 +410,19 @@ export default function Home() {
                     (c) => c.id === utterance.characterId
                   );
                   if (!character) return null;
+
+                  // Buscar prompts deste personagem pelo nome (mais confiável)
+                  const characterPrompts = debugCalls.filter(
+                    (call) => call.agent === "character" && call.characterName === character.name
+                  );
+
                   return (
                     <SpeechBubble
                       key={`${utterance.characterId}-${idx}`}
                       utterance={utterance}
                       character={character}
+                      characterPrompts={characterPrompts}
+                      turnsParticipated={characterTurns[character.id] || []}
                     />
                   );
                 })}
@@ -375,15 +434,6 @@ export default function Home() {
               <div className="bg-yellow-50 border border-yellow-200 p-4 rounded-lg mb-4">
                 <p className="text-yellow-800">
                   <span className="font-semibold">Professor:</span> {teacherHint}
-                </p>
-              </div>
-            )}
-
-            {/* Swap Notification */}
-            {swapNotification && (
-              <div className="bg-indigo-50 border border-indigo-200 p-3 rounded-lg mb-4">
-                <p className="text-indigo-800 text-sm">
-                  <span className="font-semibold">Rotacao:</span> {swapNotification}
                 </p>
               </div>
             )}
@@ -445,11 +495,74 @@ export default function Home() {
                   onNavigate={handleNavigate}
                 />
                 {debugCalls.length > 0 && <DebugPanel calls={debugCalls} />}
+
+                {/* Mobile Quick Actions */}
+                <div className="bg-white rounded-lg shadow p-4">
+                  <h3 className="text-sm font-semibold text-gray-700 mb-3">Acoes Rapidas</h3>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      onClick={() => setShowDirectorModal(true)}
+                      className="px-3 py-2 text-xs bg-blue-50 hover:bg-blue-100 text-blue-700 rounded transition-colors"
+                    >
+                      Diretor
+                    </button>
+                    <button
+                      onClick={() => setShowPoolModal(true)}
+                      className="px-3 py-2 text-xs bg-purple-50 hover:bg-purple-100 text-purple-700 rounded transition-colors"
+                    >
+                      Pool
+                    </button>
+                    <button
+                      onClick={() => setShowStatsModal(true)}
+                      className="px-3 py-2 text-xs bg-green-50 hover:bg-green-100 text-green-700 rounded transition-colors"
+                    >
+                      Estatisticas
+                    </button>
+                    <button
+                      onClick={() => setShowExportModal(true)}
+                      className="px-3 py-2 text-xs bg-orange-50 hover:bg-orange-100 text-orange-700 rounded transition-colors"
+                    >
+                      Exportar
+                    </button>
+                  </div>
+                </div>
               </div>
             )}
           </div>
         </main>
       </div>
+
+      {/* Modals */}
+      <DirectorModal
+        isOpen={showDirectorModal}
+        onClose={() => setShowDirectorModal(false)}
+        calls={debugCalls}
+      />
+
+      <PersonalityPoolModal
+        isOpen={showPoolModal}
+        onClose={() => setShowPoolModal(false)}
+        pool={personalityPool}
+      />
+
+      <StatsModal
+        isOpen={showStatsModal}
+        onClose={() => setShowStatsModal(false)}
+        debugCalls={debugCalls}
+        characters={characters}
+        turnCount={turnCount}
+        utterances={utterances}
+      />
+
+      <ExportModal
+        isOpen={showExportModal}
+        onClose={() => setShowExportModal(false)}
+        debugCalls={debugCalls}
+        characters={characters}
+        treeNodes={treeNodes}
+        state={state}
+        personalityPool={personalityPool}
+      />
     </div>
   );
 }

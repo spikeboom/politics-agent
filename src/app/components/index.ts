@@ -5,3 +5,8 @@ export { DebateHeader } from "./DebateHeader";
 export { FlowHistory } from "./FlowHistory";
 export { LearningPanel } from "./LearningPanel";
 export { DebugPanel } from "./DebugPanel";
+export { CharacterModal } from "./CharacterModal";
+export { DirectorModal } from "./DirectorModal";
+export { PersonalityPoolModal } from "./PersonalityPoolModal";
+export { StatsModal } from "./StatsModal";
+export { ExportModal } from "./ExportModal";
