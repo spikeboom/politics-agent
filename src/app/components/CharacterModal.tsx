@@ -1,7 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import type { Character, LLMCall } from "@/domain/types";
+import type { Character, LLMCall, IntentType } from "@/domain/types";
+
+// Mapeamento de intent para label legível
+const intentLabels: Record<IntentType, string> = {
+  apresentar_argumento: "Apresentar Argumento",
+  criticar: "Criticar",
+  conciliar: "Conciliar",
+  contextualizar: "Contextualizar",
+  perguntar: "Perguntar",
+  defender: "Defender",
+};
 
 interface CharacterModalProps {
   character: Character;
@@ -9,6 +19,8 @@ interface CharacterModalProps {
   onClose: () => void;
   prompts: LLMCall[]; // Prompts deste personagem
   turnsParticipated: number[]; // Números dos turnos em que participou
+  intentsPerTurn?: IntentType[]; // Intent de cada turno (alinhado com turnsParticipated)
+  currentIntent?: IntentType; // Intent do turno atual
 }
 
 export function CharacterModal({
@@ -17,6 +29,8 @@ export function CharacterModal({
   onClose,
   prompts,
   turnsParticipated,
+  intentsPerTurn = [],
+  currentIntent,
 }: CharacterModalProps) {
   const [selectedPromptIndex, setSelectedPromptIndex] = useState(0);
 
@@ -78,19 +92,37 @@ export function CharacterModal({
             </ul>
           </div>
 
-          {/* Turnos Participados */}
+          {/* Intent Atual */}
+          {currentIntent && (
+            <div className="bg-blue-50 rounded-lg p-4">
+              <h3 className="font-semibold text-gray-700 mb-2">Intent Atual</h3>
+              <span className="bg-blue-200 text-blue-800 text-sm px-3 py-1 rounded-full">
+                {intentLabels[currentIntent] || currentIntent}
+              </span>
+            </div>
+          )}
+
+          {/* Turnos Participados com Intents */}
           <div className="bg-green-50 rounded-lg p-4">
             <h3 className="font-semibold text-gray-700 mb-2">Turnos Participados</h3>
             {turnsParticipated.length > 0 ? (
               <div className="flex flex-wrap gap-2">
-                {turnsParticipated.map((turn) => (
-                  <span
-                    key={turn}
-                    className="bg-green-200 text-green-800 text-sm px-3 py-1 rounded-full"
-                  >
-                    Turno {turn}
-                  </span>
-                ))}
+                {turnsParticipated.map((turn, idx) => {
+                  const intent = intentsPerTurn[idx];
+                  return (
+                    <div
+                      key={turn}
+                      className="bg-green-200 text-green-800 text-sm px-3 py-1 rounded-full flex items-center gap-1"
+                    >
+                      <span>Turno {turn}</span>
+                      {intent && (
+                        <span className="text-green-600 text-xs">
+                          ({intentLabels[intent] || intent})
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             ) : (
               <p className="text-gray-500 text-sm">Ainda não participou de nenhum turno.</p>

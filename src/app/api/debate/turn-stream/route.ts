@@ -254,6 +254,11 @@ export async function POST(request: NextRequest) {
           encoder.encode(formatSSE("status", { phase: "characters" }))
         );
 
+        // Mapear intents por characterId para lookup rápido
+        const intentMap = new Map(
+          characterIntents.map((i) => [i.characterId, i.intent])
+        );
+
         // Callback para enviar cada utterance assim que chegar
         const onUtterance = (
           utterance: {
@@ -263,10 +268,15 @@ export async function POST(request: NextRequest) {
           },
           debugCall: LLMCall
         ) => {
+          // Adicionar o intent ao utterance
+          const utteranceWithIntent = {
+            ...utterance,
+            intent: intentMap.get(utterance.characterId),
+          };
           safeEnqueue(
             encoder.encode(
               formatSSE("utterance", {
-                utterance,
+                utterance: utteranceWithIntent,
                 debugCall,
               })
             )

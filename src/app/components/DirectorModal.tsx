@@ -185,7 +185,7 @@ export function DirectorModal({ isOpen, onClose, calls }: DirectorModalProps) {
               </div>
 
               {/* System Prompt */}
-              <CollapsibleSection title="System Prompt" defaultOpen={false}>
+              <CollapsibleSection title="System Prompt" defaultOpen={true}>
                 {selectedCall.prompt.system}
               </CollapsibleSection>
 

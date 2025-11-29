@@ -210,8 +210,8 @@ export async function streamCharactersForTurn(
           characterName: character?.name || speech.characterId,
           timestamp: new Date(),
           prompt: {
-            system: "(streaming - prompt unificado)",
-            user: `Personagem: ${character?.name || speech.characterId}`,
+            system: systemPrompt,
+            user: userPrompt,
           },
           response: JSON.stringify(speech, null, 2),
           durationMs,
@@ -242,8 +242,8 @@ export async function streamCharactersForTurn(
         characterName: character?.name || speech.characterId,
         timestamp: new Date(),
         prompt: {
-          system: "(streaming - prompt unificado)",
-          user: `Personagem: ${character?.name || speech.characterId}`,
+          system: systemPrompt,
+          user: userPrompt,
         },
         response: JSON.stringify(speech, null, 2),
         durationMs,

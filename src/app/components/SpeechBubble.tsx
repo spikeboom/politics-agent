@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { Character, Utterance, LLMCall } from "@/domain/types";
+import type { Character, Utterance, LLMCall, IntentType } from "@/domain/types";
 import { CharacterModal } from "./CharacterModal";
 
 interface SpeechBubbleProps {
@@ -9,6 +9,7 @@ interface SpeechBubbleProps {
   character: Character;
   characterPrompts?: LLMCall[]; // Prompts deste personagem
   turnsParticipated?: number[]; // Turnos em que participou
+  intentsPerTurn?: IntentType[]; // Intent de cada turno (alinhado com turnsParticipated)
 }
 
 // Paleta expandida de cores leves (20 cores distintas)
@@ -57,6 +58,7 @@ export function SpeechBubble({
   character,
   characterPrompts = [],
   turnsParticipated = [],
+  intentsPerTurn = [],
 }: SpeechBubbleProps) {
   const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -102,6 +104,8 @@ export function SpeechBubble({
         onClose={() => setIsModalOpen(false)}
         prompts={characterPrompts}
         turnsParticipated={turnsParticipated}
+        intentsPerTurn={intentsPerTurn}
+        currentIntent={utterance.intent}
       />
     </>
   );

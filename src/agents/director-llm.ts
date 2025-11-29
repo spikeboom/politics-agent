@@ -94,6 +94,8 @@ O usuário está INICIANDO uma nova sessão. Sua tarefa é:
 - A disputa central deve mostrar tensão real entre visões opostas
 - Comece sempre no nível "basico" e modo "confronto"
 - TODOS os 20 nomes devem ser ÚNICOS
+- SEMPRE ative shouldInvokeTeacher = true e forneça um teacherHint educativo
+- O teacherHint deve ser uma dica pedagógica curta (1-2 frases) que introduza o tema e ajude o usuário a entender o debate
 
 ${PATH_OPTIONS_RULES}`;
 
@@ -252,7 +254,8 @@ ${JSON.stringify(
 ## Regras Importantes
 - TODOS os personagens listados acima devem falar (foram sorteados para este turno)
 - Defina characterIntents para TODOS eles
-- Se o usuário demonstrar dúvida ou pedir explicação, ative shouldInvokeTeacher
+- SEMPRE ative shouldInvokeTeacher = true e forneça um teacherHint educativo
+- O teacherHint deve ser uma dica pedagógica curta (1-2 frases) que ajude o usuário a entender melhor o debate
 - Seja neutro e educativo - NUNCA seja tendencioso para nenhum lado
 - Use IDs válidos dos personagens listados acima
 - O foco deve ser específico e relacionado ao tema

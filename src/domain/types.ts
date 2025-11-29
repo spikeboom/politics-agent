@@ -60,6 +60,7 @@ export interface Utterance {
   characterId: string;
   miniSpeech: string;
   summary: string;
+  intent?: IntentType; // Intent do personagem neste turno
 }
 
 // -----------------------------------------------------------------------------

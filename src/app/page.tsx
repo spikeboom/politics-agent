@@ -15,6 +15,7 @@ import {
   StatsModal,
   ExportModal,
   ChosenPathBanner,
+  PathsModal,
 } from "./components";
 import { useHistoryTree } from "@/hooks/useHistoryTree";
 import { usePersonalityPool } from "@/hooks/usePersonalityPool";
@@ -51,12 +52,14 @@ export default function Home() {
   const [debugCalls, setDebugCalls] = useState<LLMCall[]>([]);
   const [sidebarTab, setSidebarTab] = useState<"debate" | "debug">("debate");
   const [characterTurns, setCharacterTurns] = useState<Record<string, number[]>>({}); // characterId -> turnNumbers[]
+  const [characterIntents, setCharacterIntents] = useState<Record<string, string[]>>({}); // characterId -> intents[] (alinhado com turnNumbers)
 
   // Modal states
   const [showDirectorModal, setShowDirectorModal] = useState(false);
   const [showPoolModal, setShowPoolModal] = useState(false);
   const [showStatsModal, setShowStatsModal] = useState(false);
   const [showExportModal, setShowExportModal] = useState(false);
+  const [showPathsModal, setShowPathsModal] = useState(false);
 
   const {
     tree,
@@ -203,18 +206,18 @@ export default function Home() {
                 currentTeacherHint = data.teacherHint;
                 if (data.debugCalls) {
                   collectedDebugCalls.push(...data.debugCalls);
+                  setDebugCalls((prev) => [...prev, ...data.debugCalls]);
                 }
-                // Atualizar estado imediatamente para mostrar personagens
                 setState(data.updatedState);
                 break;
 
               case "utterance":
-                // Adicionar utterance progressivamente
                 collectedUtterances.push(data.utterance);
-                setUtterances([...collectedUtterances]);
                 if (data.debugCall) {
                   collectedDebugCalls.push(data.debugCall);
+                  setDebugCalls((prev) => [...prev, data.debugCall]);
                 }
+                setUtterances([...collectedUtterances]);
                 break;
 
               case "done":
@@ -231,26 +234,35 @@ export default function Home() {
                   setPathOptions(currentPathOptions);
                   setTeacherHint(currentTeacherHint);
 
-                  // Rastrear participação dos personagens
+                  // Rastrear participação dos personagens e intents
                   const currentTurn = getTreeNodes().length + 1;
-                  const participatingCharacterIds = collectedUtterances.map(
-                    (u) => u.characterId
-                  );
                   setCharacterTurns((prev) => {
                     const updated = { ...prev };
-                    participatingCharacterIds.forEach((charId) => {
-                      if (!updated[charId]) {
-                        updated[charId] = [];
+                    collectedUtterances.forEach((u) => {
+                      if (!updated[u.characterId]) {
+                        updated[u.characterId] = [];
                       }
-                      if (!updated[charId].includes(currentTurn)) {
-                        updated[charId] = [...updated[charId], currentTurn];
+                      if (!updated[u.characterId].includes(currentTurn)) {
+                        updated[u.characterId] = [...updated[u.characterId], currentTurn];
                       }
                     });
                     return updated;
                   });
 
-                  // Acumular debug calls
-                  setDebugCalls((prev) => [...prev, ...collectedDebugCalls]);
+                  // Rastrear intents por personagem
+                  setCharacterIntents((prev) => {
+                    const updated = { ...prev };
+                    collectedUtterances.forEach((u) => {
+                      if (!updated[u.characterId]) {
+                        updated[u.characterId] = [];
+                      }
+                      // Adicionar intent alinhado com o turno
+                      updated[u.characterId] = [...updated[u.characterId], u.intent || ""];
+                    });
+                    return updated;
+                  });
+
+                  // debugCalls já foram adicionados em tempo real nos eventos setup/director/utterance
 
                   // Limpar o caminho escolhido (agora está salvo na árvore)
                   setCurrentChosenPath(null);
@@ -294,6 +306,7 @@ export default function Home() {
     setDebugCalls([]);
     setSidebarTab("debate");
     setCharacterTurns({});
+    setCharacterIntents({});
   };
 
   const characters = state.characters;
@@ -502,7 +515,7 @@ export default function Home() {
                   );
                   if (!character) return null;
 
-                  // Buscar prompts deste personagem pelo nome (mais confiável)
+                  // Buscar prompts deste personagem pelo nome
                   const characterPrompts = debugCalls.filter(
                     (call) => call.agent === "character" && call.characterName === character.name
                   );
@@ -514,6 +527,7 @@ export default function Home() {
                       character={character}
                       characterPrompts={characterPrompts}
                       turnsParticipated={characterTurns[character.id] || []}
+                      intentsPerTurn={(characterIntents[character.id] || []) as import("@/domain/types").IntentType[]}
                     />
                   );
                 })}
@@ -537,12 +551,20 @@ export default function Home() {
             )}
 
             {/* Path Options */}
-            {!isLoading && (
-              <PathOptions
-                options={pathOptions}
-                onSelect={handlePathSelect}
-                disabled={isLoading}
-              />
+            {!isLoading && pathOptions.length > 0 && (
+              <div>
+                <PathOptions
+                  options={pathOptions}
+                  onSelect={handlePathSelect}
+                  disabled={isLoading}
+                />
+                <button
+                  onClick={() => setShowPathsModal(true)}
+                  className="mt-2 w-full text-center text-sm text-indigo-600 hover:text-indigo-800 py-2"
+                >
+                  Ver todos os {pathOptions.length} caminhos
+                </button>
+              </div>
             )}
 
             {/* Welcome message */}
@@ -659,6 +681,14 @@ export default function Home() {
         treeNodes={treeNodes}
         state={state}
         personalityPool={personalityPool}
+      />
+
+      <PathsModal
+        isOpen={showPathsModal}
+        onClose={() => setShowPathsModal(false)}
+        pathOptions={pathOptions}
+        onSelect={handlePathSelect}
+        disabled={isLoading}
       />
     </div>
   );
