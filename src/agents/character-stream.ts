@@ -58,7 +58,8 @@ function buildUnifiedPrompt(
   characters: Character[],
   intents: CharacterIntent[],
   state: ConversationState,
-  context?: string
+  context?: string,
+  userInput?: string // Mensagem digitada pelo usuário (se houver)
 ): { system: string; user: string } {
   // Mapear intents por characterId
   const intentMap = new Map(intents.map((i) => [i.characterId, i]));
@@ -120,9 +121,22 @@ Foco atual: ${state.currentNode.focus}
 Nível: ${state.currentNode.depthLevel}
 ${state.currentNode.centralDispute ? `Disputa central: ${state.currentNode.centralDispute}` : ""}
 
-## Instruções
+`;
+
+  // Se o usuário digitou algo, os personagens devem responder
+  if (userInput && userInput.trim()) {
+    user += `## IMPORTANTE: O USUÁRIO PERGUNTOU/COMENTOU
+"${userInput}"
+
+Cada personagem DEVE abordar isso na sua fala, respondendo de acordo com sua perspectiva política.
+
+`;
+  }
+
+  user += `## Instruções
 Gere as falas de TODOS os ${characters.length} personagens listados acima.
 ${context ? "Leve em conta o histórico para manter continuidade e não repetir argumentos." : ""}
+${userInput ? "CADA personagem deve responder ao que o usuário perguntou/comentou." : ""}
 
 Lembre-se: Uma linha JSON por personagem, sem vírgulas entre linhas.
 Comece agora:`;
@@ -162,13 +176,15 @@ export async function streamCharactersForTurn(
   intents: CharacterIntent[],
   characters: Character[],
   onUtterance: OnUtteranceCallback,
-  context?: string
+  context?: string,
+  userInput?: string // Mensagem digitada pelo usuário (se houver)
 ): Promise<void> {
   const { system: systemPrompt, user: userPrompt } = buildUnifiedPrompt(
     characters,
     intents,
     state,
-    context
+    context,
+    userInput
   );
 
   const startTime = Date.now();

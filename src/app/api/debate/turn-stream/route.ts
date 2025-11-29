@@ -199,7 +199,8 @@ export async function POST(request: NextRequest) {
           const directorResult = await runDirectorWithLLM(
             { userMessage, state },
             activeCharacters,
-            context
+            context,
+            chosenPath ? { label: chosenPath.label, description: chosenPath.description } : undefined
           );
           debugCalls.push(directorResult.debugCall);
 
@@ -283,12 +284,16 @@ export async function POST(request: NextRequest) {
           );
         };
 
+        // Passa userMessage aos personagens apenas se o usuário digitou algo (não apenas escolheu caminho)
+        const userInputForCharacters = userMessage && userMessage.trim() ? userMessage : undefined;
+
         await streamCharactersForTurn(
           updatedState,
           characterIntents,
           activeCharacters,
           onUtterance,
-          characterContext
+          characterContext,
+          userInputForCharacters
         );
 
         // Sinalizar fim

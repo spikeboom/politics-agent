@@ -237,6 +237,15 @@ Dado o estado atual da conversa e a mensagem do usuário, você deve decidir:
 2. Quais dos personagens ATIVOS devem falar e com qual intenção
 3. Quais caminhos oferecer ao usuário para continuar
 
+## IMPORTANTE: Responda ao Usuário
+A mensagem do usuário é o CENTRO do próximo turno. Você DEVE:
+- Se o usuário fez uma PERGUNTA: ajuste o foco para responder essa pergunta, os personagens devem abordar o que foi perguntado
+- Se o usuário fez um COMENTÁRIO ou deu uma OPINIÃO: os personagens devem reagir a isso, concordando, discordando ou expandindo
+- Se o usuário pediu para EXPLORAR algo específico: mude o foco do debate para esse aspecto
+- Se o usuário escolheu um CAMINHO sugerido: siga a direção indicada
+
+O debate deve SEMPRE evoluir na direção que o usuário indicou, não ignorar o que ele disse.
+
 ## Personagens ATIVOS neste turno (já sorteados pelo sistema)
 ${JSON.stringify(
   activeCharacters.map((c) => ({
@@ -258,7 +267,7 @@ ${JSON.stringify(
 - O teacherHint deve ser uma dica pedagógica curta (1-2 frases) que ajude o usuário a entender melhor o debate
 - Seja neutro e educativo - NUNCA seja tendencioso para nenhum lado
 - Use IDs válidos dos personagens listados acima
-- O foco deve ser específico e relacionado ao tema
+- O foco deve ser específico e relacionado ao tema E ao que o usuário perguntou/comentou
 - A disputa central deve mostrar os dois lados do debate
 - Aproveite a diversidade entre personagens clássicos e malucos para enriquecer o debate
 
@@ -273,7 +282,8 @@ interface DirectorResult {
 export async function runDirectorWithLLM(
   input: DirectorInput,
   activeCharacters: Character[], // Personagens sorteados para este turno
-  context?: string // Contexto dos turnos anteriores
+  context?: string, // Contexto dos turnos anteriores
+  chosenPath?: { label: string; description: string } // Caminho escolhido pelo usuário (se houver)
 ): Promise<DirectorResult> {
   const { userMessage, state } = input;
 
@@ -291,8 +301,23 @@ ${JSON.stringify(state.currentNode, null, 2)}
 ## Personagens ativos neste turno
 ${activeCharacters.map((c) => `- ${c.name} (${c.spectrum})`).join("\n")}
 
-## Mensagem do Usuário
-"${userMessage}"
+`;
+
+  // Diferenciar entre input do usuário vs caminho escolhido
+  if (userMessage && userMessage.trim()) {
+    userPrompt += `## PERGUNTA/COMENTÁRIO DO USUÁRIO (IMPORTANTE!)
+O usuário digitou: "${userMessage}"
+
+Os personagens DEVEM responder diretamente a isso. Ajuste o foco do debate para abordar o que o usuário perguntou ou comentou.`;
+  } else if (chosenPath) {
+    userPrompt += `## Caminho Escolhido pelo Usuário
+O usuário escolheu seguir: "${chosenPath.label}"
+Descrição: ${chosenPath.description}
+
+Siga essa direção no debate.`;
+  }
+
+  userPrompt += `
 
 Decida o próximo passo do debate. Leve em conta o contexto anterior para manter continuidade.`;
 

@@ -3,7 +3,8 @@
     "allow": [
       "WebSearch",
       "WebFetch(domain:platform.openai.com)",
-      "WebFetch(domain:github.com)"
+      "WebFetch(domain:github.com)",
+      "Bash(find:*)"
     ],
     "deny": [],
     "ask": []

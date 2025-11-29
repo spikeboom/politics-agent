@@ -286,7 +286,8 @@ export default function Home() {
 
   const handlePathSelect = (option: PathOption) => {
     markChosenPath(option.label);
-    processTurn(`Quero ${option.label.toLowerCase()}`, option);
+    // Passa string vazia como userMessage quando é só um caminho escolhido
+    processTurn("", option);
   };
 
   const handleNavigate = (nodeId: string) => {
