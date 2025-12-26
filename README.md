@@ -1,36 +1,130 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Politics Agent
+
+An interactive AI-powered political debate simulation game where users engage with dynamically generated characters representing diverse political ideologies.
+
+## Overview
+
+Politics Agent creates immersive debate experiences using AI-controlled characters. Each character has a distinct political perspective, personality, and argumentation style. Users navigate branching debate trees, exploring different political arguments and perspectives in an educational, roguelike-style experience.
+
+## Features
+
+- **Dynamic AI Characters**: Characters with unique political spectrums, tones, and debate styles generated via GPT-4o-mini
+- **Branching Debates**: Navigate through different argument paths, creating a tree of debate history
+- **Multiple Perspectives**: Classical political positions (liberal, conservative, social-democrat, etc.) plus creative/unusual ideologies
+- **Educational Tools**: Debug panels to visualize AI decision-making, character stats, and export functionality
+- **Streaming Responses**: Real-time character speech generation with SSE streaming
+- **Session Persistence**: Debate history saved to localStorage for session continuity
+
+## Tech Stack
+
+- **Framework**: Next.js 16 with App Router
+- **Language**: TypeScript 5 (strict mode)
+- **UI**: React 19 + Tailwind CSS 4
+- **AI**: OpenAI SDK (GPT-4o-mini)
+- **Validation**: Zod for schema validation
+- **Testing**: Vitest
 
 ## Getting Started
 
-First, run the development server:
+### Prerequisites
+
+- Node.js 18+
+- OpenAI API key
+
+### Installation
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+# Clone the repository
+git clone https://github.com/your-username/politics-agent.git
+cd politics-agent
+
+# Install dependencies
+npm install
+
+# Create environment file
+cp .env.example .env.local
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### Configuration
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Create a `.env.local` file with your OpenAI API key:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```env
+OPENAI_API_KEY=your_openai_api_key_here
+```
 
-## Learn More
+### Running the Application
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+# Development server
+npm run dev
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+# Production build
+npm run build
+npm start
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Open [http://localhost:3000](http://localhost:3000) in your browser.
 
-## Deploy on Vercel
+## Project Structure
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```
+src/
+├── agents/              # AI agent logic
+│   ├── director-llm.ts  # Orchestrates debate turns
+│   ├── character-llm.ts # Generates character speeches
+│   └── schemas/         # Zod schemas for LLM outputs
+├── app/
+│   ├── api/             # Backend API routes
+│   ├── components/      # React UI components
+│   └── page.tsx         # Main application page
+├── domain/              # Domain types and fixtures
+├── hooks/               # Custom React hooks
+└── lib/                 # Utilities (OpenAI client, context, storage)
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## API Endpoints
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/api/debate/turn` | POST | Process a debate turn |
+| `/api/debate/turn-stream` | POST | Streaming debate turn |
+| `/api/personalities/generate` | POST | Generate personality pool |
+
+## How It Works
+
+1. **Director Agent**: Orchestrates each turn, managing topic focus, character intents, and navigation paths
+2. **Character Agent**: Generates contextual speeches based on character profiles and debate context
+3. **Personality Generator**: Creates unique political personas combining unexpected ideological elements
+
+### Character Intent Types
+
+- `present_argument` - Present a new argument
+- `criticize` - Challenge another position
+- `reconcile` - Find common ground
+- `contextualize` - Add historical/social context
+- `question` - Pose questions to other characters
+- `defend` - Defend a position under attack
+
+### Tone Variations
+
+- `moderate` - Balanced, measured responses
+- `inflamed` - Passionate, intense rhetoric
+- `technical` - Academic, detailed analysis
+- `popular` - Accessible, everyday language
+
+## Scripts
+
+```bash
+npm run dev          # Start development server
+npm run build        # Build for production
+npm run start        # Start production server
+npm run lint         # Run ESLint
+npm run test         # Run tests
+npm run test:watch   # Run tests in watch mode
+npm run validate     # Validate domain types
+```
+
+## License
+
+MIT
